@@ -10,7 +10,7 @@ A keyboard-driven research and paper-trading terminal for the Nepal Stock Exchan
 
 [▶ Watch the 3-minute demo](docs/media/nepse-quant-terminal-demo.mp4), one continuous take: create a key on nepsequant.com, connect the terminal, add an AI analyst, then Portfolio, Lookup, Orders, Signals, Strategies and Agents. *Recorded on a demo account: virtual money and back-dated example trades, not a track record.*
 
-> **Paper trading only.** The terminal cannot connect to a broker or place real orders; every trade uses virtual money. It is a research and education tool, not financial advice. Please read the [disclaimer and limitations](#disclaimer-and-limitations).
+> **Paper trading only.** The terminal cannot place real orders; every trade uses virtual money. The separate [helper](helper/README.md) can read your own MeroShare and TMS, and only read. It is a research and education tool, not financial advice. Please read the [disclaimer and limitations](#disclaimer-and-limitations).
 
 ---
 
@@ -18,6 +18,7 @@ A keyboard-driven research and paper-trading terminal for the Nepal Stock Exchan
 
 - [Quick start](#quick-start)
 - [Connect to nepsequant.com](#connect-to-nepsequantcom)
+- [Bring in your own shares](#bring-in-your-own-shares)
 - [What's inside](#whats-inside)
 - [AI analyst](#ai-analyst)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -97,6 +98,7 @@ Connecting is optional. On its own, the terminal keeps a local paper book and us
 | `./nqt-connect paper` | Print your paper portfolio |
 | `./nqt-connect real` | Print your real portfolio (read-only) |
 | `./nqt-connect logout` | Remove the key and return to the local paper book |
+| `./nqt-connect helper` | Read your own shares from MeroShare and TMS ([helper](helper/README.md)); needs no key |
 
 **While connected:**
 
@@ -113,6 +115,20 @@ To keep the local paper book while a key is saved, start the terminal with `NQT_
 
 ---
 
+## Bring in your own shares
+
+The **[NEPSE Quant Helper](helper/README.md)** is a small separate program in the folder [`helper`](helper). It reads your shares from MeroShare and your past trades from TMS on your own computer, and it can only read: there is no code in it that places an order. Use it to start a paper account from the shares you really hold.
+
+1. In the **Account** tab (`9`) press **OPEN HELPER**, or run `./nqt-connect helper`. Without the terminal: [download only the helper](https://github.com/nlethetech/nepse-quant-terminal/releases/download/helper-v0.1/NEPSE-Quant-Helper.zip) and double-click its start file.
+2. In the helper, connect MeroShare (and TMS, if you want to see your trades) and press **Use in my terminal**.
+3. Back in the terminal, your shares are in the SEED field. Type a name and a NAV and press **N NEW**.
+
+It needs Google Chrome or Microsoft Edge, and macOS or Windows.
+
+> **Not tried with ATrad.** The helper reads NEPSE's own TMS (`tmsNN.nepsetms.com.np`). If your broker uses ATrad or a system of its own, only the MeroShare part works for now. We have no such account to try it with. If you do, please [open an issue](https://github.com/nlethetech/nepse-quant-terminal/issues/new?template=helper-other-tms.yml) or send a pull request: [how to help](helper/README.md#your-broker-uses-atrad-or-another-system).
+
+---
+
 ## What's inside
 
 | Key | Tab | What you get |
@@ -125,7 +141,7 @@ To keep the local paper book while a key is saved, start the terminal with `NQT_
 | `6` | Orders | Paper order ticket, today's order book and order history |
 | `7` | Watchlist | Your stocks and macro items in one table |
 | `8` | Rates & Commodities | Kalimati produce prices, forex rates and global rates and prices |
-| `9` | Account | Paper accounts, account setup and MeroShare import |
+| `9` | Account | Paper accounts, account setup, MeroShare import and the [helper](#bring-in-your-own-shares) |
 | `0` | Strategies | Connected: your nepsequant.com strategies. Local: build, backtest and assign your own strategies |
 
 Also included:
@@ -133,7 +149,7 @@ Also included:
 - **Backtesting and validation:** backtests on more than six years of NEPSE prices, with walk-forward replay, Monte Carlo, CSCV/PBO overfitting checks, the deflated Sharpe ratio and a random-baseline comparison.
 - **Local auto-trading engine:** when not connected, each paper account can run its own strategy in the background, with holding periods, stop-losses, trailing stops and a market-regime filter.
 - **Gold hedge overlay:** a gold and silver risk regime that scales how much capital the engine deploys.
-- **MeroShare import:** start a paper account from your MeroShare "My Shares Values.csv" export.
+- **MeroShare import:** start a paper account from your MeroShare "My Shares Values.csv" export, or from the shares the [helper](#bring-in-your-own-shares) read.
 
 ---
 
@@ -233,7 +249,7 @@ NEPSE trades **Monday to Friday** by default (it moved from a Sunday–Thursday 
 - **Keys stay on your computer.** The nepsequant.com key is saved in `~/.config/nepse-quant-terminal/credentials.json` and AI keys in `ai.json` in the same folder, both readable only by you. Neither is ever displayed.
 - **Each key goes only where it belongs.** The nepsequant.com key is sent only to `https://nepsequant.com` over HTTPS and never through a redirect; AI keys are sent only to their provider. Keys are removed from error messages and from anything an AI model sees.
 - **Revocable at any time.** Revoke a key on nepsequant.com under Settings → AI agents, or run `./nqt-connect logout`.
-- **No real money.** Nothing in the terminal can reach a broker.
+- **No real money.** Nothing in the terminal can place a real order. The helper is a program of its own that opens your broker's TMS login page only when you ask it to, and only reads. The terminal takes one file from it, with symbols, shares, costs and dates, and never sees your logins.
 
 ---
 
@@ -272,6 +288,7 @@ NEPSE trades **Monday to Friday** by default (it moved from a Sunday–Thursday 
 | Strategy registry | `backend/trading/strategy_registry.py` | Load, save and assign strategies |
 | AI analyst | `backend/agents/` | Providers (Ollama, OpenAI, Anthropic), lookups, briefs |
 | Paper agent graph | `backend/nepse_agents/` | Evidence-gated research, debate, risk and portfolio workflow (paper only) |
+| Read-only helper | `helper/`, `apps/cli/helper_app.py` | A program of its own that reads MeroShare and TMS; the terminal only starts it and takes one file |
 | Validation | `validation/` | Walk-forward, Monte Carlo, CSCV/PBO, deflated Sharpe, random baseline |
 | Trading calendar | `backend/quant_pro/nepse_calendar.py` | Trading days and public holidays |
 
@@ -350,7 +367,7 @@ Without a nepsequant.com link, build strategies in the Strategies tab (**N NEW**
 python -m pytest tests/
 ```
 
-The tests run offline in a throwaway home folder: they never read your real keys or settings, and any attempt to reach the internet fails the run. CI runs them on macOS, Windows and Ubuntu.
+The tests run offline in a throwaway home folder: they never read your real keys or settings, and any attempt to reach the internet fails the run. CI runs them on macOS, Windows and Ubuntu. The helper has its own tests: `python3 -m unittest`, run inside `helper/`.
 
 ### Optional: Rust engine for the broker panels
 

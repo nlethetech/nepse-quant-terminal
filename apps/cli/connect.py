@@ -6,6 +6,8 @@
     ./nqt-connect real       show your real portfolio
     ./nqt-connect logout     remove the saved key
 
+    ./nqt-connect helper     read your own shares from MeroShare and TMS (helper/README.md)
+
     ./nqt-connect ai setup   choose the AI analyst: Ollama (local), OpenAI or Claude (your own API key)
     ./nqt-connect ai status  show the AI provider, model and whether a key is saved (never the key)
     ./nqt-connect ai off     delete saved AI keys and go back to local Ollama
@@ -376,6 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (("paper", "show your paper portfolio"), ("real", "show your real portfolio")):
         book = commands.add_parser(name, help=text)
         book.add_argument("--json", action="store_true", help="print the raw data")
+    commands.add_parser("helper", help="read your own shares from MeroShare and TMS, on this computer")
     ai = commands.add_parser("ai", help="choose the AI analyst: ollama, openai or anthropic (Claude)")
     ai_commands = ai.add_subparsers(dest="ai_command", required=True)
     setup = ai_commands.add_parser("setup", help="pick a provider, paste a key (hidden) and a model")
@@ -393,6 +396,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(ai_status())
             else:
                 print(ai_off())
+        elif args.command == "helper":
+            from apps.cli import helper_app
+
+            print(helper_app.run())
         elif args.command == "login":
             print(login(args.key))
         elif args.command == "logout":

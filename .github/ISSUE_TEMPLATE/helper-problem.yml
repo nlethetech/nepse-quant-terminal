@@ -1,0 +1,50 @@
+name: "Helper: something did not work"
+description: The helper did not start, did not read, or shows something that differs from MeroShare or TMS.
+title: "[Helper] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not write a password, client code, BOID, phone number or cookie, and do not add a screenshot that shows your shares or trades unless you want everybody to see them.
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Your computer
+      options:
+        - Mac
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Starting the helper
+        - MeroShare
+        - TMS
+        - Downloaded files
+        - Use in my terminal
+        - Sending to nepsequant.com
+        - What it shows is not right
+    validations:
+      required: true
+  - type: input
+    id: broker
+    attributes:
+      label: Your broker's number, if it was TMS
+  - type: textarea
+    id: what
+    attributes:
+      label: What did the helper say, and what did you expect?
+      description: Copy its words, also those under Details. If it names a list of addresses, read that file first and share only what you want to be public.
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: There is no login, client code, BOID or other private detail in this issue
+          required: true

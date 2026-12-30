@@ -1,0 +1,53 @@
+name: "Helper: another trading system (ATrad or a broker's own)"
+description: Your broker does not use NEPSE's TMS, and you want the helper to read its trades.
+title: "[Helper] Trading system: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. We have no account with these systems, so we depend on people who have one.
+
+        **This page is public.** Do not write a password, client code, BOID, phone number or cookie, and do not add a screenshot of your account.
+  - type: input
+    id: broker
+    attributes:
+      label: Which broker?
+      placeholder: "Broker number and name"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which system?
+      options:
+        - ATrad
+        - The broker's own system
+        - I do not know
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: Address of the login page
+      description: Only the part up to the first slash after the name, for example https://trade.example.com.np
+    validations:
+      required: true
+  - type: textarea
+    id: trades
+    attributes:
+      label: Where does it show your past trades?
+      description: The names of the menu and the screen, the titles of the columns, and whether it can download a file. No values.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: How can you help?
+      options:
+        - label: I can try a test version with my own account
+        - label: I want to write it and send a pull request
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: There is no login, client code, BOID or other private detail in this issue
+          required: true
