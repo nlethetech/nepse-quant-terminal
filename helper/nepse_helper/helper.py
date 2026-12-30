@@ -222,18 +222,34 @@ class Helper:
             lines += ["", "Look at these (%d):" % len(unread)] + ["  " + p for p in unread]
         return "\n".join(lines) + "\n"
 
+    @staticmethod
+    def _held(tables):
+        """How many of each company you hold, as text. A downloaded My Shares is the whole list of today,
+        and a downloaded history can be old or only a part. So My Shares decides, as on the website.
+        Also: what the history says where the two differ."""
+        history = {}
+        for symbol, _, _, _, balance, _ in tables.get("meroshare_history.csv", []):  # newest first
+            history.setdefault(symbol, balance)
+        listed = dict(tables.get("meroshare_shares.csv", []))
+        if not listed or not history:
+            return history or listed, {}
+        now = {symbol: listed.get(symbol, "0") for symbol in {**history, **listed}}
+        return now, {s: history.get(s, "0") for s in now if Decimal(history.get(s, "0")) != Decimal(now[s])}
+
     def view(self):
         """The same as tables(), for the window: ready texts, with totals. Nothing here is sent."""
         tables, odd = self.tables(), {}
-        now, moved = {}, defaultdict(Decimal)
+        last, moved = {}, defaultdict(Decimal)
         for symbol, _, credit, debit, balance, _ in tables.get("meroshare_history.csv", []):  # newest first
-            now.setdefault(symbol, Decimal(balance))
+            last.setdefault(symbol, Decimal(balance))
             moved[symbol] += Decimal(credit) - Decimal(debit)
+        held, differs = self._held(tables)
+        now = {symbol: Decimal(balance) for symbol, balance in held.items()}
         for symbol in now:
-            if moved[symbol] != now[symbol]:
+            if symbol in differs:
+                odd[symbol] = "The history says %s" % _number(Decimal(differs[symbol]))
+            elif symbol in last and moved[symbol] != last[symbol]:
                 odd[symbol] = "In minus out is %s" % _number(moved[symbol])
-        if not now:
-            now = {symbol: Decimal(balance) for symbol, balance in tables.get("meroshare_shares.csv", [])}
         costs = {row[0]: row for row in tables.get("meroshare_average_cost.csv", [])}
         paid = {s: Decimal(costs[s][3]) for s in now if s in costs and Decimal(costs[s][3])}
         shares = []
@@ -280,12 +296,11 @@ class Helper:
     def save_for_terminal(self):
         """The person pressed the button: a file that the terminal can start a paper account from.
         Returns the symbols in it, and those left out because their cost is not known."""
-        tables, now, came = self.tables(), {}, {}
-        for symbol, day, credit, _, balance, _ in tables.get("meroshare_history.csv", []):  # newest first
-            now.setdefault(symbol, balance)
+        tables, came = self.tables(), {}
+        now, _ = self._held(tables)
+        for symbol, day, credit, _, _, _ in tables.get("meroshare_history.csv", []):  # newest first
             if Decimal(credit):
                 came.setdefault(symbol, day)
-        now = now or dict(tables.get("meroshare_shares.csv", []))
         rates = {row[0]: row[2] for row in tables.get("meroshare_average_cost.csv", [])}
         held = sorted(symbol for symbol in now if Decimal(now[symbol]) > 0)
         known = [symbol for symbol in held if Decimal(rates.get(symbol) or 0) > 0]

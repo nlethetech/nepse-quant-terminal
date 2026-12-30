@@ -314,7 +314,11 @@ class EventsActionsMixin:
         elif bid == "profile-btn-browse-seed":
             self._browse_seed_file()
         elif bid == "profile-btn-helper":
-            self._open_helper()
+            if getattr(self, "_helper_open", False):  # its worker is still waiting for the shares: leave it
+                self._set_status("The helper is already open: look for its window")
+            else:
+                self._helper_open = True
+                self._open_helper()
         elif bid == "profile-btn-create-account":
             try:
                 self._set_status(self._account_create_from_form())
@@ -561,9 +565,15 @@ class EventsActionsMixin:
             detail = detail[:137] + "..."
         return f"TMS watchlist {action} failed: {detail}"
 
-    @work(thread=True, exclusive=True, group="helper")
+    @work(thread=True, group="helper")
     def _open_helper(self) -> None:
         """Open the read-only helper (helper/) and put the shares it saves into the SEED field."""
+        try:
+            self._follow_helper()
+        finally:
+            self._helper_open = False
+
+    def _follow_helper(self) -> None:
         import subprocess as _sp
 
         from textual.worker import get_current_worker
@@ -577,13 +587,9 @@ class EventsActionsMixin:
             self.query_one("#profile-inp-portfolio", Input).value = str(helper_app.shares_file())
             self._set_status("Your shares are in the SEED field. Type a name and NAV, then press N NEW for a paper account with them.")
 
-        running = getattr(self, "_helper_process", None)
-        if running is not None and running.poll() is None:
-            say("The helper is already open: look for its window")
-            return
         seen = helper_app.saved_at()
         try:
-            process = self._helper_process = helper_app.start()
+            process = helper_app.start()
         except (RuntimeError, OSError) as exc:
             say(str(exc))
             return

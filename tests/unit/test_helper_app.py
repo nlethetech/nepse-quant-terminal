@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
+import subprocess
 import sys
+import time
 
 import pandas as pd
 import pytest
@@ -60,3 +63,61 @@ def test_the_command_says_what_happened(monkeypatch, capsys):
     assert "Nothing was saved" in helper_app.run()
     monkeypatch.setattr(helper_app, "start", lambda: _Process("The helper cannot start."))
     assert helper_app.run() == "The helper cannot start."
+
+
+def test_pressing_open_helper_twice_still_brings_the_shares(monkeypatch):
+    from textual.app import App
+    from textual.widgets import Button, Input
+
+    from apps.tui.state.mixins.events_actions import EventsActionsMixin
+
+    class Terminal(EventsActionsMixin, App):
+        said = ""
+
+        def compose(self):
+            yield Button("OPEN HELPER", id="profile-btn-helper")
+            yield Input(id="profile-inp-portfolio")
+
+        def _set_status(self, text):
+            self.said = text
+
+    class Window:
+        returncode, closed = None, False
+
+        def communicate(self, timeout=None):
+            time.sleep(0.02)
+            if not self.closed:
+                raise subprocess.TimeoutExpired("helper", timeout)
+            self.returncode = 0
+            return "", None
+
+    windows = []
+    monkeypatch.setattr(helper_app, "start", lambda: windows.append(Window()) or windows[-1])
+
+    async def until(pilot, true):
+        for _ in range(200):
+            if true():
+                return
+            await pilot.pause(0.02)
+        raise AssertionError("waited too long")
+
+    async def go():
+        app = Terminal()
+        async with app.run_test() as pilot:
+            press = app.query_one(Button).press
+            press()
+            await until(pilot, lambda: "own window" in app.said)
+            press()
+            await until(pilot, lambda: "already open" in app.said)
+            _save()
+            await until(pilot, lambda: app.query_one(Input).value == str(helper_app.shares_file()))
+            assert len(windows) == 1
+            windows[0].closed = True
+            await until(pilot, lambda: not app._helper_open)
+            press()  # closed: now it opens again
+            await until(pilot, lambda: len(windows) == 2)
+            windows[1].closed = True
+            await until(pilot, lambda: not app._helper_open)
+
+    helper_app.shares_file().unlink(missing_ok=True)
+    asyncio.run(go())
