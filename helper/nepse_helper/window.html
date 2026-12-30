@@ -94,12 +94,12 @@ function button(text, act, look, more) { const b = make("button" + (look ? "." +
 const tile = (name, look) => make("div.tile." + name + (look || ""), icon(name));
 const done = (text) => make("p.done", icon("check"), text);
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
-let now = null, data = null, drawn = "", tab = "shares", page = 0, stepped = 0, stepName = "";
+let now = null, data = null, drawn = "", tab = "shares", row = 0, shown = [0, 0], stepped = 0, stepName = "";
 
 const clock = (seconds) => { const d = new Date(seconds * 1000), t = d.toTimeString().slice(0, 5); return d.toDateString() === new Date().toDateString() ? t : `${d.getDate()} ${d.toLocaleString("en", {month: "long"})} at ${t}`; };
 const when = (seconds) => Date.now() / 1000 - seconds < 120 ? "just now" : "at " + clock(seconds);
 
-function load(what) { data = what; page = 0; drawn = ""; }
+function load(what) { data = what; row = 0; drawn = ""; }
 function show(state) {
   now = state;
   const step = state.busy ? state.busy.title + state.busy.text : "";
@@ -210,7 +210,7 @@ function share([symbol, name, note, shares, cost, part]) {
 function list() {
   const names = Object.keys(LISTS).filter((n) => n !== "look" || data.look.length);
   if (!names.includes(tab)) tab = "shares";
-  tabs(at("main .tabs"), names.map((n) => [n, LISTS[n].name]), tab, (n) => { tab = n; page = 0; list(); });
+  tabs(at("main .tabs"), names.map((n) => [n, LISTS[n].name]), tab, (n) => { tab = n; row = 0; list(); });
   const l = LISTS[tab], rows = data[tab], host = at("#list");
   at("#sums").replaceChildren(...(tab === "trades" && data.sums ? [sums()] : []));
   const room = at("main").getBoundingClientRect().bottom - host.getBoundingClientRect().top - 48 - 14;
@@ -220,8 +220,11 @@ function list() {
     let used = room + 1;
     for (const text of rows) { const e = make("div.text", text); host.replaceChildren(e); const h = e.offsetHeight; if (used + h > room || !pages.length) { pages.push([]); used = 0; } pages[pages.length - 1].push(text); used += h; }
   } else { const fit = Math.max(1, Math.floor((room - (l.top || 0)) / l.height)); for (let i = 0; i < rows.length; i += fit) pages.push(rows.slice(i, i + fit)); }
-  page = Math.max(0, Math.min(page, pages.length - 1));
-  const some = pages[page] || [], before = pages.slice(0, page).reduce((n, p) => n + p.length, 0);
+  // The page with the line that was asked for. How many fit can change in between, and no line may be passed over.
+  let page = 0, before = 0;
+  while (page < pages.length - 1 && before + pages[page].length <= row) before += pages[page++].length;
+  const some = pages[page] || [];
+  row = before; shown = [before, before + some.length];
   host.replaceChildren(...(!rows.length ? [make("div.none", l.none)] : tab === "shares" ? some.map(share) : tab === "look" ? some.map((t) => make("div.text", t)) : [table(l.columns, l.numbers, some)]));
   at("main .under").hidden = !rows.length;
   at("#where").textContent = `${before + 1} to ${before + some.length} of ${rows.length}`;
@@ -230,7 +233,7 @@ function list() {
   for (const [b, on] of ends) b.hidden = !on;
   if (held >= 0 && !ends[held][1] && ends[1 - held][1]) ends[1 - held][0].focus();
 }
-const turn = (by) => { page += by; list(); };
+const turn = (by) => { row = by > 0 ? shown[1] : Math.max(0, shown[0] - 1); list(); };
 
 // ---- sheets over the window ----
 
@@ -278,7 +281,7 @@ function openBox(what) {
     row.append(go("Done"));
   } else row.append(go("Done"));
   form.append(row);
-  box.onclose = () => { settle(away); form.replaceChildren(); };
+  box.onclose = () => { if (box.open) return; settle(away); form.replaceChildren(); };  // open: a late word about the box before this one
   box.showModal();
   // Enter alone never sends, deletes or says whose account it is: Cancel has the focus there
   (form.querySelector("input") || (what.careful && row.querySelector("button")) || row.querySelector(".go") || form.querySelector("button")).focus();

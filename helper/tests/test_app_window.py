@@ -86,7 +86,7 @@ class AppWindow(unittest.TestCase):
         self.app = app_window.AppWindow(**how)
         self.addCleanup(self.shut)
         self.app.start()
-        self.until("now !== null")
+        self.until("typeof now !== 'undefined' && now !== null")
         return self.app
 
     def shut(self):
@@ -191,7 +191,10 @@ class AppWindow(unittest.TestCase):
         self.assertNotIn(sites.PASSWORD, json.dumps(app.state))
         for path in helper.FOLDER.rglob("*"):
             if path.is_file():
-                self.assertNotIn(sites.PASSWORD.encode(), path.read_bytes(), path)
+                try:
+                    self.assertNotIn(sites.PASSWORD.encode(), path.read_bytes(), path)
+                except PermissionError:  # Windows lets nobody read what the open browser holds
+                    self.assertTrue(sys.platform == "win32" and "app window" in path.parts, path)
         self.assertNotIn(sites.PASSWORD, programs())
 
         self.press("[data-show]")
@@ -420,6 +423,7 @@ class AppWindow(unittest.TestCase):
         self.until("now.busy === null")
         self.assertEqual(stage.asked().count(("POST", "/tmsapi/authApi/authenticate/logout")), 2)
         self.press("#settings")
+        self.sheet("Use another login")
         self.press("[data-other=TMS]")
         self.sheet("Log in to TMS")
 
@@ -676,6 +680,16 @@ class AppWindow(unittest.TestCase):
         self.says("Nothing was saved for the terminal")
         self.assertFalse(helper.SHARES.exists())
 
+    def test_a_box_right_after_another_is_not_emptied(self):
+        """The browser says "closed" a little late, when the next box can be open already."""
+        self.open()
+        self.js("openBox({kind: 'note', title: 'One'}); document.querySelector('#box').close(); openBox({kind: 'question', title: 'Two', yes: 'Yes', no: 'No'})")
+        self.js("openBox({kind: 'question', title: 'Three', yes: 'Yes', no: 'No'})")  # and one in place of an open one
+        self.js("new Promise(done => setTimeout(() => done(1), 200))")
+        self.assertEqual(self.js("document.querySelector('#box').innerText.split(/\\s+/).join(' ').trim()"), "Three No Yes")
+        self.press("#box .buttons button")
+        self.until("!document.querySelector('#box').open && !document.querySelector('#box form').children.length")
+
     def test_the_daily_reading_from_the_settings(self):
         app = self.open()
         app.helper.direct = {"meroshare_shares.csv": [("NABIL", "10")]}  # with all the lines Settings can have
@@ -724,7 +738,9 @@ class AppWindow(unittest.TestCase):
             if self.js("document.querySelector('[data-forward]').hidden"):
                 break
             self.press("[data-forward]")
-        self.assertEqual(seen, [p.strip() for p in app.helper.problems["files"]])
+            if len(seen) < 12:  # another size between two pages: more fit now, and still no line is passed over
+                self.app.tell("Emulation.setDeviceMetricsOverride", self.app.page, width=960, height=680 + 45 * (len(seen) % 3), deviceScaleFactor=1, mobile=False)
+        self.assertEqual(list(dict.fromkeys(seen)), [p.strip() for p in app.helper.problems["files"]])
 
     def test_without_a_browser_the_plain_window_is_used(self):
         self.addCleanup(setattr, here, "BROWSERS", here.BROWSERS)
@@ -735,6 +751,9 @@ class AppWindow(unittest.TestCase):
         deaf.chmod(0o755)
         here.BROWSERS = (str(deaf),)
         self.assertFalse(app_window.run())
+        end = time.time() + 20
+        while (helper.FOLDER / "app window").exists() and time.time() < end:  # on Windows a second program deletes it
+            time.sleep(0.1)
         self.assertFalse((helper.FOLDER / "app window").exists())
 
     def test_closing_the_window_ends_the_helper(self):

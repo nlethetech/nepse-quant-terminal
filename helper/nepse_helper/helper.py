@@ -47,6 +47,19 @@ def write_private(path, text):
         file.write(text)
 
 
+def write_new(folder, text, ending=".txt"):
+    """The same, named after this moment. Two in one moment, as the clock of Windows sees it, get two names."""
+    name = datetime.now().strftime("%Y-%m-%d %H-%M-%S-%f")
+    for more in ["", *(" (%d)" % n for n in range(2, 100))]:
+        path = FOLDER / folder / (name + more + ending)
+        try:
+            write_private(path, text)
+            return path
+        except FileExistsError:
+            pass
+    raise Stop("The helper could not save a file in %s." % (FOLDER / folder))
+
+
 def _number(value, places=None):
     """1234567.5 as 12,34,567.50, the way it is written in Nepal. Empty stays empty."""
     if value == "":
@@ -126,14 +139,12 @@ class Helper:
         """A list to learn from when TMS works differently than expected. The person can read it before sharing it."""
         if not blocked and not passed:
             return None
-        path = FOLDER / "records" / (datetime.now().strftime("%Y-%m-%d %H-%M-%S-%f") + " TMS addresses.txt")
         lines = ["Addresses that the TMS page wanted to use. This list stays on your computer. It holds no login, no",
                  "message and nothing behind a question mark. N stands for a number, X for your user name or a long code.",
                  "", "LET THROUGH"] + sorted(set(passed)) + ["", "BLOCKED, NOT SENT"] + sorted(set(blocked))
         if facts:
             lines += ["", "HOW THE HELPER ASKED AND WHAT CAME BACK, WITHOUT ANY VALUE", *facts]
-        write_private(path, "\n".join(lines) + "\n")
-        return path
+        return write_new("records", "\n".join(lines) + "\n", " TMS addresses.txt")
 
     def read_chosen(self, paths):
         """Read these files, which the person picked one by one."""
@@ -286,8 +297,7 @@ class Helper:
         return [{"name": name, "columns": clean.SENT[name], "rows": rows} for name, rows in self.tables().items()]
 
     def save_test_result(self, shown):
-        path = FOLDER / "test results" / (datetime.now().strftime("%Y-%m-%d %H-%M-%S-%f") + ".txt")
-        write_private(path, shown)
+        path = write_new("test results", shown)
         self.note("Saved a test result on this computer. Nothing was sent.")
         return path
 

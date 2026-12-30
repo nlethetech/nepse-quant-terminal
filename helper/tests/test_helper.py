@@ -137,6 +137,13 @@ class MeroShare(Case):
             self.assertEqual("MeroShare login" not in STORE.kept, dropped, (status, body))
             self.assertEqual(len(self.site.posts("/api/meroShare/auth/")), 1)
 
+    def test_two_files_in_one_moment(self):
+        """The clock of Windows can say the same time twice."""
+        with mock.patch.object(helper, "datetime") as clock:
+            clock.now.return_value.strftime.return_value = "now"
+            made = [helper.write_new("records", text) for text in "ab"]
+        self.assertEqual([(p.name, p.read_text(encoding="utf-8")) for p in made], [("now.txt", "a"), ("now (2).txt", "b")])
+
     def test_the_list_of_tms_addresses(self):
         def read(*details):
             details[5].append("POST /tmsapi/v2/auth/authenticate")

@@ -583,6 +583,12 @@ class TmsWindow(unittest.TestCase):
         places, folder = here.BROWSERS, tempfile.mkdtemp()
         self.addCleanup(setattr, here, "BROWSERS", places)
         self.addCleanup(setattr, browser, "TIME_TO_START", browser.TIME_TO_START)
+        if sys.platform == "win32":  # it starts no shell script, so here only one that is gone at once: Python does not know the settings
+            here.BROWSERS = (sys.executable,)
+            with self.assertRaisesRegex(Stop, "did not listen to the helper.*Nothing was filled"):
+                s.read()
+            self.assertEqual((s.said, s.site.seen), ([], []))
+            return
         for does, starts in (("sleep 60", 2), ("exit 0", 1)):  # silent: once more. Gone: not again
             count = pathlib.Path(folder, "count")
             count.write_text("")
