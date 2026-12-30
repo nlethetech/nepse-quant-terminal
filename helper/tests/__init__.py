@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 HOME = pathlib.Path(tempfile.mkdtemp(prefix="nepse-helper-test-"))
+REAL = os.environ.get("USERPROFILE")
 os.environ["HOME"] = os.environ["USERPROFILE"] = str(HOME)
 
 
@@ -27,6 +28,8 @@ browser.SETTINGS += ["--headless=new", "--mute-audio"]  # before the others copy
 from nepse_helper import helper, password_store, system_mac, system_windows  # noqa: E402
 
 assert str(helper.FOLDER).startswith(str(HOME))
+if sys.platform == "win32":  # the folders are settled above, and Chrome on Windows does not answer with a made-up home
+    os.environ["USERPROFILE"] = REAL
 
 
 class PretendStore:
