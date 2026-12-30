@@ -662,6 +662,7 @@ class NepseDashboard(
                             yield Static("SEED", classes="profile-inline-label")
                             yield Input(id="profile-inp-portfolio", placeholder="paper_portfolio.csv or MeroShare CSV  —  or press B BROWSE")
                             yield Button("B BROWSE", id="profile-btn-browse-seed", classes="profile-btn profile-btn-browse")
+                            yield Button("OPEN HELPER", id="profile-btn-helper", classes="profile-btn profile-btn-browse")
                         with Horizontal(id="profile-actions"):
                             yield Button("W WATCHLIST", id="profile-btn-sync-watchlist", classes="profile-btn profile-action-button")
                             yield Button("V SET NAV", id="profile-btn-set-nav", classes="profile-btn profile-action-button")
@@ -671,6 +672,7 @@ class NepseDashboard(
                         yield Static(
                             "Create a blank account with target NAV, or press B BROWSE to pick a SEED file. "
                             "Accepts paper_portfolio.csv or MeroShare 'My Shares Values.csv' (auto-detected). "
+                            "OPEN HELPER reads your own shares from MeroShare and TMS, read-only (macOS, Windows). "
                             "Selecting and activating an account swaps the full paper runtime.",
                             id="profile-note",
                         )

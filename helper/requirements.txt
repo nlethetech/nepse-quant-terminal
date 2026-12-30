@@ -1,0 +1,2 @@
+# Nothing to install. The helper uses only what comes with Python 3.9 or newer.
+# The window needs Tk 8.6, which the Python from python.org includes.

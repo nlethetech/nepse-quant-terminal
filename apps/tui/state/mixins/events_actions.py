@@ -313,6 +313,12 @@ class EventsActionsMixin:
                 self._set_status("Cancel all is only available for paper orders")
         elif bid == "profile-btn-browse-seed":
             self._browse_seed_file()
+        elif bid == "profile-btn-helper":
+            if getattr(self, "_helper_open", False):  # its worker is still waiting for the shares: leave it
+                self._set_status("The helper is already open: look for its window")
+            else:
+                self._helper_open = True
+                self._open_helper()
         elif bid == "profile-btn-create-account":
             try:
                 self._set_status(self._account_create_from_form())
@@ -558,6 +564,50 @@ class EventsActionsMixin:
         if len(detail) > 140:
             detail = detail[:137] + "..."
         return f"TMS watchlist {action} failed: {detail}"
+
+    @work(thread=True, group="helper")
+    def _open_helper(self) -> None:
+        """Open the read-only helper (helper/) and put the shares it saves into the SEED field."""
+        try:
+            self._follow_helper()
+        finally:
+            self._helper_open = False
+
+    def _follow_helper(self) -> None:
+        import subprocess as _sp
+
+        from textual.worker import get_current_worker
+
+        from apps.cli import helper_app
+
+        def say(text: str) -> None:
+            self.call_from_thread(self._set_status, text)
+
+        def fill() -> None:
+            self.query_one("#profile-inp-portfolio", Input).value = str(helper_app.shares_file())
+            self._set_status("Your shares are in the SEED field. Type a name and NAV, then press N NEW for a paper account with them.")
+
+        seen = helper_app.saved_at()
+        try:
+            process = helper_app.start()
+        except (RuntimeError, OSError) as exc:
+            say(str(exc))
+            return
+        say('Helper opened in its own window. Connect MeroShare there, then press "Use in my terminal"')
+        filled, said, worker = False, "", get_current_worker()
+        while not worker.is_cancelled:  # when the terminal closes, the helper stays open
+            try:
+                said = (process.communicate(timeout=1)[0] or "").strip()
+            except _sp.TimeoutExpired:
+                pass
+            now = helper_app.saved_at()
+            if now and now != seen:
+                seen, filled = now, True
+                self.call_from_thread(fill)
+            if process.returncode is not None:
+                if said or not filled:
+                    say(said or "Helper closed. Nothing was saved for the terminal")
+                return
 
     @work(thread=True)
     def _browse_seed_file(self) -> None:

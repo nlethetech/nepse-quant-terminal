@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NEPSE Quant helper</title>
+<style>
+:root { --bg: #f5f5f7; --card: #fff; --ink: #1d1d1f; --soft: #66666b; --line: #e3e3e8; --fill: #ececf0; --chosen: #fff; --amber: #ff9f0a; --amberink: #9a5300; --ok: #1a7a43; --bad: #b3261e; --veil: rgba(0, 0, 0, .28);
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 28px rgba(0,0,0,.06); color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --card: #2a2a2d; --ink: #f5f5f7; --soft: #a9a9b0; --line: #3a3a3e; --fill: #3a3a3e; --chosen: #5a5a60; --amber: #ffa028; --amberink: #ffbf66; --ok: #4cd07d; --bad: #ff8a80; --veil: rgba(0, 0, 0, .5);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.25); } }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { font: 15px/1.45 -apple-system, "SF Pro Text", "Segoe UI Variable", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; min-height: 520px; min-width: 640px;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; cursor: default; }
+main { flex: 1; min-height: 0; width: min(720px, calc(100vw - 48px)); margin: 0 auto; display: flex; flex-direction: column; }
+main.middle { justify-content: center; gap: 28px; } main.top { padding-top: 34px; gap: 20px; }
+.center { text-align: center; }
+h1 { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; }
+h2 { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.012em; }
+.sub { color: var(--soft); font-size: 16px; margin-top: 8px; } .small { color: var(--soft); font-size: 13.5px; } .lead { font-size: 18px; margin-top: 12px; }
+.logo { width: 64px; height: 64px; margin-bottom: 18px; }
+.card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
+button { font: 600 14px/1 inherit; font-family: inherit; border: 0; border-radius: 9px; padding: 11px 18px; background: var(--fill); color: var(--ink); white-space: nowrap; }
+button.go { background: var(--amber); color: #1d1300; }
+button.link { background: none; color: var(--amberink); padding: 8px 4px; } button.quiet { color: var(--soft); font-size: 13px; }
+button:hover:not(:disabled) { filter: brightness(.96); } button.link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+button:disabled { opacity: .45; }
+:focus-visible { outline: 2px solid var(--amberink); outline-offset: 2px; }
+.tile { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; flex: none; } .tile.large { width: 64px; height: 64px; border-radius: 16px; margin: 0 auto 22px; }
+.tile svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tile.MeroShare { background: #2f7de1; } .tile.TMS { background: #2b9a66; } .tile.other { background: #6b6b74; } .tile.bad { background: var(--bad); } @media (prefers-color-scheme: dark) { .tile.bad { background: #b3261e; } }
+.row { display: flex; align-items: center; gap: 16px; padding: 20px 22px; } .row + .row { border-top: 1px solid var(--line); }
+.row .t { flex: 1; min-width: 0; } .row b { font-size: 17px; font-weight: 600; } .row p { color: var(--soft); font-size: 14px; margin-top: 1px; }
+.row .right { display: flex; align-items: center; gap: 14px; }
+.done { color: var(--ok); font-weight: 600; font-size: 14px; display: flex; gap: 6px; align-items: center; } .row p.done { color: var(--ok); }
+.done svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.focus { padding: 44px 48px 36px; text-align: center; } .focus .buttons { margin-top: 26px; justify-content: center; }
+.buttons { display: flex; gap: 10px; align-items: center; }
+.line { display: flex; gap: 6px; margin: 34px auto 12px; width: 360px; } .line i { flex: 1; height: 5px; border-radius: 3px; background: var(--fill); } .line i.was { background: var(--ok); } .line i.now { background: var(--amber); }
+.top .head { display: flex; align-items: flex-end; gap: 20px; } .head > div:first-child { flex: 1; min-width: 0; } .head h1 { font-size: 34px; margin-top: 6px; } .head .sub { margin-top: 4px; font-size: 15px; }
+.over { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px 12px 16px; gap: 12px; }
+.tabs { display: inline-flex; background: var(--fill); padding: 3px; border-radius: 9px; } .tabs button { padding: 9px 16px; border-radius: 7px; font-size: 13.5px; line-height: 1; font-weight: 500; background: none; color: var(--soft); }
+.tabs button[aria-selected=true] { background: var(--chosen); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.share { display: grid; grid-template-columns: 200px 1fr 110px 120px; align-items: center; gap: 18px; padding: 0 22px; height: 54px; border-top: 1px solid var(--line); }
+.share > div { line-height: 1.25; min-width: 0; } .share b { font-weight: 600; } .share small { display: block; color: var(--soft); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .share small.note { color: var(--amberink); }
+.bar { height: 8px; border-radius: 4px; background: var(--fill); } .bar i { display: block; height: 8px; border-radius: 4px; background: var(--amber); }
+.n { text-align: right; } .share .n { white-space: nowrap; } .share .n.soft { color: var(--soft); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } th { font-weight: 500; color: var(--soft); font-size: 12.5px; text-align: left; line-height: 1.2; vertical-align: bottom; } td, th { padding: 0 8px; border-top: 1px solid var(--line); } td { height: 34px; white-space: nowrap; } th { height: 32px; padding-top: 4px; padding-bottom: 6px; }
+td:first-child, th:first-child { padding-left: 22px; } td:last-child, th:last-child { padding-right: 22px; } td.n, th.n { text-align: right; } .n + td:not(.n), .n + th:not(.n) { padding-left: 26px; }
+.text { padding: 9px 22px; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; } .none { padding: 34px 22px; text-align: center; color: var(--soft); border-top: 1px solid var(--line); }
+.sums { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px 18px; padding: 14px 22px; border-top: 1px solid var(--line); } .sums b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; white-space: nowrap; } .sums small { color: var(--soft); font-size: 12.5px; } .sums p { grid-column: 1 / -1; }
+.under { display: flex; align-items: center; padding: 6px 18px 6px 22px; min-height: 46px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13.5px; gap: 14px; } .under span { flex: 1; }
+footer { display: flex; align-items: center; gap: 8px; padding: 14px 28px 16px; color: var(--soft); font-size: 13px; } footer svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; flex: none; } footer button { margin-left: auto; }
+
+dialog { background: var(--card); color: var(--ink); border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), 0 24px 70px rgba(0,0,0,.32); padding: 0; margin: auto; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - 16px); }
+dialog.wide { width: 720px; } dialog::backdrop { background: var(--veil); }
+dialog form { padding: 24px 26px 22px; display: grid; gap: 14px; } dialog.wide form { padding: 22px 0 18px; } dialog.wide form > :not(.whole) { margin: 0 24px; }
+dialog p { white-space: pre-line; } dialog .buttons { justify-content: flex-end; margin-top: 4px; }
+dialog label { display: grid; gap: 5px; font-size: 13.5px; font-weight: 500; } dialog label.tick { display: flex; gap: 9px; align-items: center; font-size: 14px; font-weight: 400; }
+dialog input:not([type=checkbox]) { font: inherit; font-size: 15px; font-weight: 400; width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--soft); border-radius: 8px; padding: 8px 11px; }
+dialog input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--amber); }
+dialog .wrong { color: var(--bad); font-weight: 500; }
+.settings { border: 1px solid var(--line); border-radius: 12px; } .settings .right { gap: 8px; } .settings .row { padding: 5px 14px; } @media (max-height: 640px) { .settings .row { padding: 1px 14px; } } .settings .row b { font-size: 14.5px; } .settings .row p { font-size: 13px; overflow-wrap: anywhere; }
+details { margin-top: 18px; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; } details p { margin-top: 6px; white-space: pre-line; } dialog details { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .fade { animation: fade .18s ease-out; } dialog[open] { animation: fade .16s ease-out; } dialog[open]::backdrop { animation: fade .16s ease-out; } @keyframes fade { from { opacity: 0; } }
+  .line.moving i.now { animation: breathe 1.4s ease-in-out infinite alternate; } @keyframes breathe { to { opacity: .45; } }
+}
+</style>
+</head>
+<body>
+<main></main>
+<footer><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span id="stays"></span><button class="link quiet" id="settings">Settings</button></footer>
+<input type="file" id="files" multiple accept=".csv,.xls,.xlsx" hidden>
+<dialog id="box"><form method="dialog"></form></dialog>
+<template id="logo"><svg class="logo" viewBox="0 0 32 32" role="img" aria-label="NEPSE Quant"><rect width="32" height="32" rx="7.5" fill="#ffa028"/><text x="16.5" y="22.5" font-family="'IBM Plex Mono','SF Mono',Menlo,Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle" letter-spacing="-1"><tspan fill="#0b0d10">N</tspan><tspan fill="#ffffff">Q</tspan></text></svg></template>
+<template id="MeroShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V11M10 19V5M16 19v-6M22 19H2"/></svg></template>
+<template id="TMS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></template>
+<template id="other"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></template>
+<template id="bad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v7M12 17.5v.01"/></svg></template>
+<template id="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></template>
+<script>
+"use strict";
+const at = (what) => document.querySelector(what), all = (what) => [...document.querySelectorAll(what)];
+const tell = (what, more) => helper(JSON.stringify({do: what, ...more}));
+const icon = (name) => at("#" + name).content.cloneNode(true);
+// make("p.sub#id", "text" or parts...): one element with its class and what is in it. Text stays text.
+function make(what, ...parts) { const [look, id] = what.split("#"), [kind, ...looks] = look.split("."), e = document.createElement(kind); e.className = looks.join(" "); if (id) e.id = id; e.append(...parts.filter((p) => p !== null && p !== undefined && p !== false)); return e; }
+function button(text, act, look, more) { const b = make("button" + (look ? "." + look : ""), text); b.type = "button"; if (act) b.onclick = act; for (const [k, v] of Object.entries(more || {})) b.dataset[k] = v; return b; }
+const tile = (name, look) => make("div.tile." + name + (look || ""), icon(name));
+const done = (text) => make("p.done", icon("check"), text);
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+let now = null, data = null, drawn = "", tab = "shares", row = 0, shown = [0, 0], stepped = 0, stepName = "";
+
+const clock = (seconds) => { const d = new Date(seconds * 1000), t = d.toTimeString().slice(0, 5); return d.toDateString() === new Date().toDateString() ? t : `${d.getDate()} ${d.toLocaleString("en", {month: "long"})} at ${t}`; };
+const when = (seconds) => Date.now() / 1000 - seconds < 120 ? "just now" : "at " + clock(seconds);
+
+function load(what) { data = what; row = 0; drawn = ""; }
+function show(state) {
+  now = state;
+  const step = state.busy ? state.busy.title + state.busy.text : "";
+  if (step !== stepName) { stepName = step; stepped = performance.now(); }
+  document.title = state.busy && state.busy.turn ? "Your turn: NEPSE Quant helper" : "NEPSE Quant helper";
+  at("#stays").textContent = state.stays;
+  at("#settings").disabled = !!state.busy;
+  draw();
+}
+
+function draw() {
+  const main = at("main"), name = now.busy ? "busy" : now.problem ? "problem" : now.screen;
+  const key = JSON.stringify([name, now]);
+  if (key === drawn) return;
+  const held = document.activeElement && main.contains(document.activeElement) ? document.activeElement.textContent : null;
+  const fresh = drawn === "" || JSON.parse(drawn)[0] !== name;
+  drawn = key;
+  main.className = name === "done" ? "top" : "middle";
+  main.replaceChildren(...{start, busy, problem, done: finished}[name]());
+  if (fresh) for (const e of main.children) { e.classList.add("fade"); setTimeout(() => e.classList.remove("fade"), 250); }
+  if (name === "done") list();
+  if (held) { const same = all("main button").find((b) => b.textContent === held); if (same) same.focus(); }
+}
+
+const day = (text) => { const [y, m, d] = text.split("-").map(Number); return `${d} ${new Date(y, m - 1, d).toLocaleString("en", {month: "short"})} ${y}`; };
+const found = (site) => site === "TMS" ? `: ${many(data.trades.length, "trade", "trades")}` : data.companies ? `: ${many(data.companies, "company", "companies")}` : "";
+// The trades in four numbers, so that the person sees at once that all was read.
+function sums() {
+  const s = data.sums, one = (big, small) => make("div", make("b", big), make("small", small));
+  const names = s.differ && (s.differ.length > 4 ? `${s.differ.slice(0, 4).join(", ")} and ${s.differ.length - 4} more` : s.differ.join(", "));
+  return make("div.sums", one(many(s.count, "trade", "trades"), "in " + many(s.companies, "company", "companies")), one("Rs " + data.bought, `bought in ${many(s.buys, "trade", "trades")}, before fees`),
+    one("Rs " + data.sold, `sold in ${many(s.sells, "trade", "trades")}, before fees`), one(day(s.last), s.first === s.last ? "the only day" : "last trade. First: " + day(s.first)),
+    s.differ && make("p.small", s.differ.length ? `Shares bought or sold are not the same as in MeroShare for ${names}. Trades of the last few days may not be there yet.` : "Shares bought and sold are the same as in MeroShare, for every company."));
+}
+
+function start() {
+  const next = ["MeroShare", "TMS"].find((s) => !now.sites[s].read), about = {MeroShare: "Your shares and what you paid for them", TMS: "Your past trades. You type the captcha"};
+  const row = (s) => { const read = now.sites[s].read; return make("div.row", tile(s), make("div.t", make("b", s), read ? done("Read " + when(read) + found(s)) : make("p", about[s])),
+    button(read ? "Read again" : "Connect", () => tell("connect", {site: s}), s === next ? "go" : "", {connect: s})); };
+  const links = [data.any && button("Show what was read", () => tell("go", {screen: "done"}), next ? "link" : "go", {show: ""})].filter(Boolean);
+  return [make("div.center", icon("logo"), make("h1", "Bring in your shares"), make("p.sub", "Two logins, about a minute. The helper only reads. It cannot place an order.")),
+    make("div.card", row("MeroShare"), row("TMS"), data.sums && sums()),
+    (now.note || links.length) && make("div.center", now.note && make("p.small#note", now.note), ...links)].filter(Boolean);
+}
+
+function busy() {
+  const b = now.busy, card = make("div.card.focus", tile(b.site, ".large"), make("h1", b.title), make("p.lead", b.text), b.more && make("p.sub", b.more));
+  if (b.parts) { const line = make("div.line" + (b.turn ? "" : ".moving")); for (let i = 1; i <= b.parts; i++) line.append(make("i" + (i < b.part ? ".was" : i === b.part ? ".now" : ""))); card.append(line); }
+  const time = make("p.small.time"); time.dataset.next = b.next || ""; card.append(time);
+  if (b.site === "TMS" && b.part) card.append(make("div.buttons", button("Cancel", () => tell("cancel"), "", {cancel: ""}), b.turn && button("Show the TMS window", () => tell("front"), "go", {front: ""})));
+  card.setAttribute("role", "status"); setTimeout(tick);
+  return [card];
+}
+function tick() {
+  const time = at(".time"); if (!time || !now || !now.busy) return;
+  const seconds = Math.floor((performance.now() - stepped) / 1000);
+  time.textContent = [time.dataset.next, seconds > 5 && !now.busy.turn ? `${seconds} seconds so far` : ""].filter(Boolean).join(". ");
+}
+setInterval(() => { tick(); if (now && !now.busy && !now.problem) for (const e of all(".done")) if (e.dataset.when) e.lastChild.textContent = source(); }, 1000);
+
+function problem() {
+  const p = now.problem, card = make("div.card.focus", tile("bad", ".large"), make("h1", p.title), make("p.lead", p.what), p.advice && make("p.sub", p.advice));
+  card.append(make("div.buttons", button(p.button, () => { tell("solve"); if (p.files) at("#files").showPicker(); }, "go", {solve: ""})));
+  if (p.details) { const d = make("details", make("summary", "Details"), make("p", p.details)); card.append(d); }
+  card.setAttribute("role", "alert");
+  return [card];
+}
+
+function source() {
+  const read = ["MeroShare", "TMS"].filter((s) => now.sites[s].read), times = read.map((s) => when(now.sites[s].read));
+  const text = !read.length ? "" : new Set(times).size === 1 ? `Read from ${read.join(" and ")} ${times[0]}` : `Read from ${read.map((s, i) => `${s} ${times[i]}`).join(" and ")}`;
+  return text ? text + (now.files ? ", and from your files" : "") : "Read from your files";
+}
+function finished() {
+  const v = data, priced = v.companies - v.without_cost, trades = many(v.trades.length, "trade", "trades");
+  const big = priced ? "Rs " + v.cost : v.companies ? many(v.companies, "company", "companies") : trades;
+  const found = v.trades.length || now.sites.TMS.read ? `${trades} found.` : "";
+  const small = priced ? [`What you paid for ${many(priced, "company", "companies")}.`, v.without_cost && `${v.without_cost} more without a cost.`, found]
+    : v.companies ? [`${v.all_shares} shares. What you paid is not known.`, found] : [`Bought for Rs ${v.bought}, sold for Rs ${v.sold}, before fees.`];
+  const from = done(source()); from.dataset.when = "1";
+  return [make("div.head", make("div", from, make("h1", big), make("p.sub", small.filter(Boolean).join(" ")), now.note && make("p.small#note", now.note)),
+      make("div.buttons", button("Read again", () => tell("go", {screen: "start"}), "", {again: ""}), button("Send to NEPSE Quant", () => tell("opensend"), now.from_terminal && v.companies ? "" : "go", {send: ""}),
+        now.from_terminal && v.companies ? button("Use in my terminal", () => tell("terminal"), "go", {terminal: ""}) : "")),
+    make("div.card#card", make("div.over", make("div.tabs"), make("span.small#order")), make("div#sums"), make("div#list"), make("div.under", make("span#where"), button("Back", () => turn(-1), "link", {back: ""}), button("Next", () => turn(1), "link", {forward: ""})))];
+}
+
+const LISTS = {
+  shares: {name: "Shares", order: "Largest first", none: "Connect MeroShare to see your shares.", height: 54},
+  trades: {name: "Trades", order: "Newest first", none: "Connect TMS to see your past trades.", columns: ["Date", "Company", "Side", "Shares", "Price", "Amount"], numbers: [3, 4, 5], height: 35, top: 33},
+  history: {name: "History", order: "Newest first", none: "Connect MeroShare to see what came and went.", columns: ["Date", "Company", "In", "Out", "Balance", "Kind"], numbers: [2, 3, 4], height: 35, top: 33},
+  look: {name: "Look at these", order: "Left out or not certain", none: ""},
+};
+function tabs(host, names, chosen, choose) {
+  const held = document.activeElement && host.contains(document.activeElement);
+  host.setAttribute("role", "tablist");
+  host.replaceChildren(...names.map(([key, name]) => { const b = button(name, () => choose(key), "", {tab: key}); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", key === chosen); b.tabIndex = key === chosen ? 0 : -1; return b; }));
+  host.onkeydown = (e) => { const by = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (!by) return; const keys = names.map((n) => n[0]); choose(keys[(keys.indexOf(chosen) + by + keys.length) % keys.length]); };
+  if (held) host.querySelector("[aria-selected=true]").focus();
+}
+function table(columns, numbers, rows) {
+  const line = (kind, cells) => { const r = make("tr"); cells.forEach((c, i) => r.append(make(kind + (numbers.includes(i) ? ".n" : ""), String(c)))); return r; };
+  return make("table", line("th", columns), ...rows.map((r) => line("td", r)));
+}
+function share([symbol, name, note, shares, cost, part]) {
+  const bar = make("i"); bar.style.width = part + "%";
+  return make("div.share", make("div", make("b", symbol), (note || name) && make(note ? "small.note" : "small", note || name)), make("div" + (part === null ? "" : ".bar"), part === null ? "" : bar), make("div.n.soft", shares + " shares"), cost ? make("div.n", make("b", "Rs " + cost)) : make("div.n.soft", "Cost not known"));
+}
+function list() {
+  const names = Object.keys(LISTS).filter((n) => n !== "look" || data.look.length);
+  if (!names.includes(tab)) tab = "shares";
+  tabs(at("main .tabs"), names.map((n) => [n, LISTS[n].name]), tab, (n) => { tab = n; row = 0; list(); });
+  const l = LISTS[tab], rows = data[tab], host = at("#list");
+  at("#sums").replaceChildren(...(tab === "trades" && data.sums ? [sums()] : []));
+  const room = at("main").getBoundingClientRect().bottom - host.getBoundingClientRect().top - 48 - 14;
+  at("#order").textContent = rows.length ? l.order : "";
+  let pages = [];
+  if (tab === "look") {  // each as high as its text: how many fit is measured
+    let used = room + 1;
+    for (const text of rows) { const e = make("div.text", text); host.replaceChildren(e); const h = e.offsetHeight; if (used + h > room || !pages.length) { pages.push([]); used = 0; } pages[pages.length - 1].push(text); used += h; }
+  } else { const fit = Math.max(1, Math.floor((room - (l.top || 0)) / l.height)); for (let i = 0; i < rows.length; i += fit) pages.push(rows.slice(i, i + fit)); }
+  // The page with the line that was asked for. How many fit can change in between, and no line may be passed over.
+  let page = 0, before = 0;
+  while (page < pages.length - 1 && before + pages[page].length <= row) before += pages[page++].length;
+  const some = pages[page] || [];
+  row = before; shown = [before, before + some.length];
+  host.replaceChildren(...(!rows.length ? [make("div.none", l.none)] : tab === "shares" ? some.map(share) : tab === "look" ? some.map((t) => make("div.text", t)) : [table(l.columns, l.numbers, some)]));
+  at("main .under").hidden = !rows.length;
+  at("#where").textContent = `${before + 1} to ${before + some.length} of ${rows.length}`;
+  const ends = [[at("[data-back]"), page > 0], [at("[data-forward]"), page < pages.length - 1]];
+  const held = ends.findIndex(([b]) => b === document.activeElement);
+  for (const [b, on] of ends) b.hidden = !on;
+  if (held >= 0 && !ends[held][1] && ends[1 - held][1]) ends[1 - held][0].focus();
+}
+const turn = (by) => { row = by > 0 ? shown[1] : Math.max(0, shown[0] - 1); list(); };
+
+// ---- sheets over the window ----
+
+let again = null;  // draws the lists of an open sheet once more, for another window size
+function openBox(what) {
+  const box = at("#box"), form = box.querySelector("form"), row = make("div.buttons");
+  let settled = false;
+  const settle = (act) => { if (!settled) { settled = true; act(); } };  // each sheet says one thing to the helper, once
+  const shut = () => box.close(), go = (text) => { const b = button(text, null, "go"); b.type = "submit"; return b; };
+  let away = () => {};  // when it is closed without its last button
+  again = null; box.onclose = null; if (box.open) box.close();
+  box.className = what.kind === "send" ? "wide" : "";
+  form.onsubmit = null;
+  form.replaceChildren(make("h2", what.title), ...(what.wrong ? [make("p.wrong", what.wrong)] : []), ...(what.text ? [make("p.small", what.text)] : []));
+  if (what.kind === "form") {
+    const boxes = what.fields.map((name) => { const input = document.createElement("input"); input.type = name === "Password" ? "password" : "text"; input.required = true; input.autocomplete = "off"; input.spellcheck = false; form.append(make("label", name, input)); return input; });
+    let tick = null;
+    if (what.keep) { tick = document.createElement("input"); tick.type = "checkbox"; form.append(make("label.tick", tick, what.keep)); }
+    if (what.advice) form.append(make("p.small", what.advice));
+    form.onsubmit = () => { const values = boxes.map((b) => b.value); boxes.forEach((b) => { b.value = ""; }); settle(() => tell("login", {site: what.site, values, keep: !!(tick && tick.checked)})); };
+    row.append(button("Cancel", shut), go("Continue"));
+  } else if (what.kind === "question") {
+    away = () => tell("answer", {yes: false});
+    form.onsubmit = () => settle(() => tell("answer", {yes: true}));
+    if (what.advice) form.append(make("p.small", what.advice));
+    if (what.more) form.append(make("details", make("summary", "Details"), make("p", what.more)));
+    if (what.no) row.append(button(what.no, shut));
+    row.append(go(what.yes));
+  } else if (what.kind === "send") {
+    away = () => tell("unsend");
+    form.onsubmit = () => settle(() => tell(what.account ? "send" : "pair"));
+    sending(form, what);
+    row.append(button("Cancel", shut), go(what.account ? "Send" : "Connect to NEPSE Quant"));
+  } else if (what.kind === "settings") {
+    const line = (title, text, b) => make("div.row", make("div.t", make("b", title), make("p", text)), b);
+    const act = (what, more) => () => { shut(); tell(what, more); };
+    form.append(make("div.settings",
+      line("Downloaded files", "Files you downloaded from TMS or MeroShare yourself", button("Choose files", () => { shut(); at("#files").showPicker(); }, "", {pick: ""})),
+      line("Use another login", "Read with a login you type now", make("div.right", ...["MeroShare", "TMS"].map((site) => button(site, act("connect", {site, other: true}), "", {other: site})))),
+      line("Every day", now.daily.text || "Read MeroShare once a day and send what is new", button(now.daily.on ? "Turn off" : "Turn on", act("daily", {on: !now.daily.on}), "", {daily: ""})),
+      ...(data.companies ? [line("NEPSE Quant Terminal", "A file with your shares, for a paper account there", button("Save", act("terminal"), "", {terminal: ""}))] : []),
+      line("Results and records", `In the folder "${now.folder}"`, button("Show in " + now.files_app, () => tell("folder"), "", {folder: ""})),
+      line("Forget everything", "Saved logins, the connection, results and records", button("Forget", act("forget"), "", {forget: ""}))));
+    form.append(make("p.small", "NEPSE Quant helper, version " + now.version));
+    row.append(go("Done"));
+  } else row.append(go("Done"));
+  form.append(row);
+  box.onclose = () => { if (box.open) return; settle(away); form.replaceChildren(); };  // open: a late word about the box before this one
+  box.showModal();
+  // Enter alone never sends, deletes or says whose account it is: Cancel has the focus there
+  (form.querySelector("input") || (what.careful && row.querySelector("button")) || row.querySelector(".go") || form.querySelector("button")).focus();
+}
+function sending(form, what) {
+  const top = make("div.tabs"), host = make("div.whole"), under = make("span"), back = button("Back", () => move(-1), "link", {earlier: ""}), forward = button("Next", () => move(1), "link", {later: ""});
+  let file = 0, at_ = 0;
+  const paint = () => {
+    const f = what.files[file], fit = Math.max(3, Math.min(9, Math.floor((innerHeight - 425) / 35))), last = Math.ceil(f.rows.length / fit) - 1;
+    at_ = Math.max(0, Math.min(at_, last));
+    tabs(top, what.files.map((x, i) => [String(i), `${x.title} (${x.rows.length})`]), String(file), (i) => { file = Number(i); at_ = 0; paint(); });
+    host.replaceChildren(table(f.columns, f.numbers, f.rows.slice(at_ * fit, (at_ + 1) * fit)));
+    under.textContent = `${at_ * fit + 1} to ${Math.min(f.rows.length, (at_ + 1) * fit)} of ${f.rows.length}, sent as ${f.name}`;
+    back.hidden = at_ === 0; forward.hidden = at_ === last;
+  };
+  const move = (by) => { at_ += by; paint(); };
+  form.append(make("div", top), host, make("div.under.whole", under, back, forward), make("p.small", what.after));
+  again = paint;
+  paint();
+}
+
+at("#settings").onclick = () => openBox({kind: "settings", title: "Settings"});
+at("#files").onchange = () => { if (at("#files").files.length) tell("files", {count: at("#files").files.length}); };
+addEventListener("resize", () => { if (at("#box").open && again) again(); if (now && data && !now.busy && !now.problem && now.screen === "done") list(); });
+addEventListener("keydown", (e) => { if (!at("#box").open && at("#list") && (e.key === "PageDown" || e.key === "PageUp")) { turn(e.key === "PageDown" ? 1 : -1); e.preventDefault(); } });
+for (const what of ["dragover", "drop"]) addEventListener(what, (e) => e.preventDefault());  // a file dropped here is not opened
+tell("ready");
+</script>
+</body>
+</html>

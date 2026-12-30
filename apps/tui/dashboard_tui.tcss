@@ -211,6 +211,11 @@ Screen {
     padding: 0 1;
 }
 
+#profile-btn-helper {
+    width: 15;
+    min-width: 15;
+}
+
 .profile-btn-browse {
     width: 11;
     min-width: 11;
