@@ -483,30 +483,30 @@ class AppWindow(unittest.TestCase):
           for (const u of ["http://127.0.0.1:PORT/a", "http://localhost:PORT/a", "https://nepsequant.com/a", "http://evil.test/a", "file:///etc/hosts"]) {
             await fetch(u, {mode: "no-cors"}).then(() => out.push(u), () => 0); try { navigator.sendBeacon(u, "x"); } catch (e) {}
             const i = new Image(); i.onload = () => out.push(u); i.src = u;
-            const f = document.createElement("iframe"); f.src = u; document.body.append(f);
+            const f = document.createElement("iframe"); f.src = u; f.name = "to " + u; document.body.append(f);
             const s = document.createElement("script"); s.src = u; document.body.append(s);
             const l = document.createElement("link"); l.rel = "stylesheet"; l.href = u; document.head.append(l);
             const p = document.createElement("link"); p.rel = "preconnect"; p.href = u; document.head.append(p);
-            const form = document.createElement("form"); form.action = u; form.method = "post"; document.body.append(form); try { form.submit(); } catch (e) {}
+            const form = document.createElement("form"); form.action = u; form.method = "post"; form.target = f.name; document.body.append(form); try { form.submit(); } catch (e) {}
             window.open(u); }
           for (const u of ["ws://127.0.0.1:PORT/a", "ws://localhost:PORT/a", "wss://evil.test/a"]) try { const w = new WebSocket(u); w.onopen = () => out.push(u); } catch (e) {}
           CALL
           await new Promise(done => setTimeout(done, 1500)); return out.join(); })()""".replace("PORT", str(port)).replace("CALL", CALL % (udp, udp))
         for policy in (True, False):  # with the page's own rule and without it: the helper's bar holds by itself
-            app = self.open()
             if not policy:
                 self.addCleanup(setattr, app_window, "PAGE", app_window.PAGE)
                 app_window.PAGE = HOME / "without.html"
                 app_window.PAGE.write_text(re.sub("<meta http-equiv[^>]*>", "", PAGE), encoding="utf-8")
-                app._fill()
-                self.until("now !== null && !document.querySelector('meta[http-equiv]')")
+            app = self.open()
+            self.assertEqual(self.js("!!document.querySelector('meta[http-equiv]')"), policy)
             self.assertEqual(self.js(tries), "", policy)
             self.assertEqual(heard, [], policy)
-            self.js("location.href = 'http://127.0.0.1:%d/gone'" % port)
-            for _ in range(20):
-                app.turn(0.05)
-            self.assertEqual(self.site.seen, [])
-            self.until("typeof now !== 'undefined' && now !== null")  # and the helper's own page is back
+            for leave in ("location.href = '%s'", "const f = document.createElement('form'); f.action = '%s'; f.method = 'post'; document.body.append(f); f.submit()"):
+                self.js("(() => { %s; })()" % leave % ("http://127.0.0.1:%d/gone" % port))
+                for _ in range(20):
+                    app.turn(0.05)
+                self.assertEqual((self.site.seen, heard), ([], []), policy)
+                self.until("typeof now !== 'undefined' && now !== null")  # and the helper's own page is back
             for kept in ("localStorage.x = 1", "sessionStorage.x = 1", "document.cookie = 'x=1'", "indexedDB.open('x')"):
                 self.assertTrue(self.js("(() => { try { %s; return !document.cookie; } catch (e) { return true; } })()" % kept), kept)
             self.shut()
@@ -679,6 +679,16 @@ class AppWindow(unittest.TestCase):
         self.press("#box [data-terminal]")
         self.says("Nothing was saved for the terminal")
         self.assertFalse(helper.SHARES.exists())
+
+    def test_a_late_word_about_the_first_page_changes_nothing(self):
+        """The browser can say that the empty page is there after the helper filled it. Filled twice, Settings was dead."""
+        app = self.open()
+        self.js("window.first = document.querySelector('#settings')")
+        app._hear({"method": "Page.frameNavigated", "sessionId": app.page, "params": {"frame": {"url": app_window.EMPTY}}})
+        app.turn(0.2)
+        self.assertTrue(self.js("window.first === document.querySelector('#settings')"))
+        self.press("#settings")
+        self.sheet("Use another login")
 
     def test_a_box_right_after_another_is_not_emptied(self):
         """The browser says "closed" a little late, when the next box can be open already."""

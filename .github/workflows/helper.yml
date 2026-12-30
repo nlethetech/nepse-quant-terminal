@@ -1,21 +1,27 @@
-# TEMPORARY: the tests that failed on Windows, three times, with more words. The real workflow comes back after it.
+# Tests the read-only helper (helper/) on macOS and Windows with made-up sites. No key and no login.
+# A tag like helper-v0.1 also builds the download, NEPSE-Quant-Helper.zip, from exactly the tagged files.
 name: Helper
 
 on:
   pull_request:
     paths: ["helper/**", ".github/workflows/helper.yml"]
+  push:
+    branches: [main]
+    paths: ["helper/**", ".github/workflows/helper.yml"]
+    tags: ["helper-v*"]
 
 permissions:
   contents: read
 
 jobs:
-  look:
-    name: look ${{ matrix.python }}
-    runs-on: windows-latest
-    timeout-minutes: 12
+  tests:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-latest, windows-latest]
         python: ["3.10", "3.14"]
     steps:
       - uses: actions/checkout@v4
@@ -24,28 +30,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - shell: python
+      - run: python -B -m unittest -v
         working-directory: helper
+        env:
+          NEPSE_HELPER_WINDOW_TEST: "1"
+          PYTHONUTF8: "0"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/helper-v')
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag and the helper's own version are the same
+        run: grep -qx "VERSION = \"${GITHUB_REF_NAME#helper-v}\"" helper/nepse_helper/__init__.py
+      - name: Build the download
         run: |
-          import os, sys, unittest
-          sys.path.insert(0, os.getcwd())
-          from tests import test_app_window as t
-          A = t.AppWindow
-          press = A.press
-          def told(self, what):
-              if what == "#settings":
-                  self.js("window.heard = []; for (const k of ['mousedown', 'mouseup', 'click', 'close']) addEventListener(k, (e) => heard.push(k + ' ' + (e.target.id || e.target.tagName) + ' ' + Math.round(performance.now())), true)")
-                  print("BEFORE", self.js("JSON.stringify([innerWidth, innerHeight, outerWidth, outerHeight, Math.round(performance.now()), document.visibilityState, document.hasFocus(), ((r) => [r.x, r.y, r.width, r.height, (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) || {}).id])(document.querySelector('#settings').getBoundingClientRect())])"), flush=True)
-              press(self, what)
-              if what == "#settings":
-                  self.js("new Promise(done => setTimeout(() => done(1), 400))")
-                  print("AFTER", self.js("JSON.stringify([innerWidth, innerHeight, heard, document.querySelector('#box').open, document.querySelector('#box').textContent.slice(0, 60)])"), flush=True)
-          A.press = told
-          names = ["tests.test_app_window.AppWindow." + n for n in (
-              "test_the_daily_reading_from_the_settings", "test_shares_for_the_terminal_from_the_settings", "test_tms_beside_it", "test_from_first_start_to_forgetting",
-              "test_every_line_that_could_not_be_read_is_shown", "test_without_a_browser_the_plain_window_is_used", "test_a_box_right_after_another_is_not_emptied")]
-          names += ["tests.test_tms_window.TmsWindow.test_a_browser_that_does_not_listen", "tests.test_helper"]
-          good = True
-          for turn in range(3):
-              good &= unittest.TextTestRunner(verbosity=2, stream=sys.stdout).run(unittest.defaultTestLoader.loadTestsFromNames(names)).wasSuccessful()
-          sys.exit(not good)
+          python3 scripts/ops/build_helper_zip.py NEPSE-Quant-Helper.zip
+          sha256sum NEPSE-Quant-Helper.zip | tee NEPSE-Quant-Helper.zip.sha256
+      - name: Publish it, without taking the place of the terminal's latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" NEPSE-Quant-Helper.zip NEPSE-Quant-Helper.zip.sha256 \
+            --verify-tag --latest=false --title "NEPSE Quant Helper ${GITHUB_REF_NAME#helper-v}" \
+            --notes "The read-only helper for MeroShare and TMS, for macOS and Windows. Not tried with ATrad. What it is and how to start it: https://github.com/nlethetech/nepse-quant-terminal/tree/$GITHUB_REF_NAME/helper"

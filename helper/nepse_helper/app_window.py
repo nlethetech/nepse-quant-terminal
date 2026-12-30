@@ -72,6 +72,7 @@ class AppWindow(browser.Line):
         browser.leftovers(self.folder, "window")
         self.helper, self.finished, self.asked_to_end = Helper(), False, False
         self.agreed, self.thread, self.question, self.cancelled = None, None, None, False
+        self.came, self.started = None, False  # which empty page is there, and whether the helper's page may go in
         self.state = {
             "version": VERSION, "folder": FOLDER.name, "files_app": here.FILES, "screen": "start", "busy": None, "problem": None,
             "note": LEFT_BEFORE if self.helper.left_before else "", "stays": self.helper.last_sending() or "Everything stays on this computer",
@@ -95,9 +96,21 @@ class AppWindow(browser.Line):
         self.tell("Page.enable", self.page)
         self.tell("Runtime.enable", self.page)
         self.tell("Runtime.addBinding", self.page, name="helper")
+        # The browser may still be bringing its first empty page, and that would push out what is in the window by then.
+        # So the helper asks for one of its own and waits for exactly that one.
+        own = self.tell("Page.navigate", self.page, url=EMPTY).get("loaderId")
+        self.listen(self.TIME, lambda: self.came == own)
+        if not own or self.came != own:
+            raise Stop(self.SLOW)
+        self.started = True
         self._fill()
 
     def _fill(self):
+        """Put the helper's page in the empty one. Not a second time in the same: its script runs only once there, and
+        the buttons of the second would do nothing."""
+        there = self.tell("Runtime.evaluate", self.page, expression="typeof openBox").get("result", {}).get("value")
+        if there == "function":
+            return
         self.tell("Page.setDocumentContent", self.page, frameId=self.page_id, html=PAGE.read_text(encoding="utf-8"))
 
     def _meanwhile(self):
@@ -112,6 +125,9 @@ class AppWindow(browser.Line):
             self.todo.append(lambda: self.pressed(json.loads(details["payload"])))
         elif what == "Page.frameNavigated" and message.get("sessionId") == self.page:  # for example after "reload"
             self.agreed = self.question = None  # an open sheet is gone, and with it what could be agreed to in it
+            self.came = details["frame"].get("loaderId")
+            if not self.started:
+                return
             if details["frame"]["url"].startswith("data:"):
                 self.todo.append(self._fill)
             else:
