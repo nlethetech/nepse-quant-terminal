@@ -104,7 +104,7 @@ DEFAULT_AGENT_MAX_TOKENS = 4000
 DEFAULT_AGENT_CHAT_MAX_TOKENS = 320
 DEFAULT_AGENT_TEMPERATURE = 0.15
 DEFAULT_AGENT_TOP_P = 0.9
-# Output-token ceilings per call type. Reasoning models (gpt-5, Claude) spend
+# Output-token ceilings per call type. Reasoning models (gpt-5 and later, Claude) spend
 # part of this on thinking, so their ceilings are higher; a ceiling is a cap,
 # not a charge - only the tokens actually written are billed.
 AGENT_TOKEN_CAPS = {
@@ -629,7 +629,7 @@ def _call_primary_agent(
 
 
 def agent_display_label(cfg: Optional[dict] = None) -> str:
-    """Provider · model for headers, e.g. "CLAUDE · claude-opus-5-5" or "OPENAI · gpt-5-mini"."""
+    """Provider · model for headers, e.g. "CLAUDE · claude-opus-5-5" or "OPENAI · gpt-6.1-terra"."""
     cfg = dict(cfg if cfg is not None else load_active_agent_config())
     backend = str(os.environ.get("NEPSE_AGENT_BACKEND", "") or cfg.get("backend") or DEFAULT_AGENT_BACKEND).strip().lower()
     model = str(cfg.get("model") or "").strip() if cfg else ""

@@ -355,7 +355,7 @@ def openai_reply(content=None, calls=None):
         message["tool_calls"] = [
             {"id": f"call_{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}} for i, (n, a) in enumerate(calls)
         ]
-    return {"model": "gpt-5-mini", "choices": [{"message": message, "finish_reason": "tool_calls" if calls else "stop"}],
+    return {"model": "gpt-6.1-terra", "choices": [{"message": message, "finish_reason": "tool_calls" if calls else "stop"}],
             "usage": {"prompt_tokens": 1000, "completion_tokens": 50}}
 
 
@@ -367,6 +367,8 @@ def test_openai_runs_a_requested_tool_and_feeds_the_result_back(monkeypatch):
     assert answer == "NABIL is up 2.5%."
     first, second = opener.bodies
     assert [t["function"]["name"] for t in first["tools"]][:2] == ["market_snapshot", "price_history"] and first["tool_choice"] == "auto"
+    assert first["reasoning_effort"] == second["reasoning_effort"] == "none"  # gpt-6 takes tools no other way here
+    assert "temperature" not in first
     assert second["messages"][-2]["tool_calls"][0]["id"] == "call_0"
     tool_msg = second["messages"][-1]
     assert tool_msg["role"] == "tool" and tool_msg["tool_call_id"] == "call_0"

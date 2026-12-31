@@ -125,7 +125,7 @@ class EventLayerConfig:
     api_password: str = ""
     use_guest_login: bool = True
     lookback_hours: int = 12
-    model: str = "gpt-4.1-mini"
+    model: str = "gpt-6-luna"
     min_confidence: float = 0.45
     openai_api_key: str = ""
     openai_base_url: str = DEFAULT_OPENAI_BASE_URL
@@ -191,7 +191,7 @@ def load_event_layer_config() -> EventLayerConfig:
         api_password=str(os.environ.get("NEPALOSINT_API_PASSWORD", os.environ.get("OSINT_PASSWORD", ""))).strip(),
         use_guest_login=_env_flag("NEPALOSINT_API_USE_GUEST_LOGIN", True),
         lookback_hours=max(1, _env_int("NEPSE_EVENT_LOOKBACK_HOURS", 12)),
-        model=str(os.environ.get("NEPSE_EVENT_MODEL", "gpt-4.1-mini")).strip() or "gpt-4.1-mini",
+        model=str(os.environ.get("NEPSE_EVENT_MODEL", "gpt-6-luna")).strip() or "gpt-6-luna",
         min_confidence=_clamp(_env_float("NEPSE_EVENT_MIN_CONFIDENCE", 0.45), 0.0, 1.0),
         openai_api_key=str(os.environ.get("OPENAI_API_KEY", "")).strip(),
         openai_base_url=str(os.environ.get("OPENAI_API_BASE_URL", DEFAULT_OPENAI_BASE_URL)).strip() or DEFAULT_OPENAI_BASE_URL,
@@ -686,6 +686,8 @@ def _call_openai_structured_scores(
         "If a row is neutral, impact_score must be 0."
     )
 
+    from backend.agents.llm_openai import is_reasoning_model
+
     response = requests.post(
         f"{config.openai_base_url.rstrip('/')}/chat/completions",
         headers={
@@ -698,8 +700,9 @@ def _call_openai_structured_scores(
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": json.dumps(assessment_payload, ensure_ascii=False)},
             ],
-            "temperature": 0.1,
             "response_format": {"type": "json_schema", "json_schema": schema},
+            # gpt-5 and later take no temperature of their own
+            **({} if is_reasoning_model(config.model) else {"temperature": 0.1}),
         },
         timeout=config.request_timeout_secs,
     )
