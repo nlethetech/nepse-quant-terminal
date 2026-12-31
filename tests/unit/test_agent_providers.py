@@ -421,7 +421,7 @@ def test_connect_ai_setup_status_off(monkeypatch, capsys):
 
     assert connect.main(["ai", "off"]) == 0
     assert not path.exists()
-    assert runtime_config.load_active_agent_config()["backend"] == "ollama"
+    assert runtime_config.load_active_agent_config()["backend"] == "nepse_q"
 
 
 def test_connect_ai_setup_refuses_a_nepse_key(monkeypatch, capsys):
@@ -522,6 +522,7 @@ def test_briefing_render_is_compact_labelled_and_single_line_per_item():
 def quiet_ask(monkeypatch, tmp_path):
     """ask() with every data source faked; returns the captured model calls."""
     calls = []
+    monkeypatch.setenv("NEPSE_AGENT_BACKEND", "ollama")  # NEPSE-Q, the default, asks no model
     monkeypatch.setattr(aa, "AGENT_HISTORY_FILE", tmp_path / "history.json")
     monkeypatch.setattr(aa, "AGENT_ARCHIVE_FILE", tmp_path / "archive.json")
     monkeypatch.setattr(aa, "load_agent_analysis", lambda: {})

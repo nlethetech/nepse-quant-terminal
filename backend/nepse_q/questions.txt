@@ -1,0 +1,238 @@
+# The practice file of NEPSE-Q: "question | how it should be read". Run it with
+#     python -m backend.nepse_q --check
+# In a talk of several questions " > " stands between them, and the last one is the one that is read.
+# It is always read as on Wednesday 15 April 2026, with the newest prices of Monday 13 April 2026.
+# To see how a question is read now: python -m backend.nepse_q --read "How is NABIL doing?"
+# Write the reading that is right, not the one that comes out.
+
+# Price
+What is the price of NTC? | price companies=NTC
+What is the current price of UPPER? | price companies=UPPER
+nabil share price | price companies=NABIL
+NTC ltp | price companies=NTC
+price of nabil bank on 3 March | price companies=NABIL span=2026-03-03
+What did SHIVM close at on 12 January 2026? | price companies=SHIVM span=2026-01-12
+price of CIT yesterday | price companies=CIT span=2026-04-14
+NABIL 3 march price | price companies=NABIL span=2026-03-03
+NTC price on Chaitra 5 | price companies=NTC span=2026-03-19
+NABIL ko bhau kati cha? | price companies=NABIL
+upper tamakoshi ko share price kati ho | price companies=UPPER
+hijo HDL ko bhau kati thiyo | price companies=HDL span=2026-04-14
+2082 Magh 10 ma NABIL ko mulya | price companies=NABIL span=2026-01-24
+nic asia ko bhau | price companies=NICA
+नबिलको भाउ कति छ? | price companies=NABIL
+एनटीसीको मूल्य कति छ | price companies=NTC
+# Move of a company
+How much did UPPER fall last month? | move companies=UPPER span=2026-03-01..2026-03-31
+How much did NICA move this week? | move companies=NICA span=2026-04-12..2026-04-15
+Did HDL go up yesterday? | move companies=HDL span=2026-04-14
+CHCL last 6 months | move companies=CHCL span=since 2025-10-15
+how much has SHIVM fallen since January | move companies=SHIVM span=2026-01-01..2026-04-15
+what has NTC done since 1 March | move companies=NTC span=since 2026-03-01
+NIFRA over 2 years | move companies=NIFRA span=since 2024-04-15
+NABIL ek mahina ma kati badhyo | move companies=NABIL span=since 2026-03-15
+NABIL kati ghatyo gata hapta | move companies=NABIL span=2026-04-05..2026-04-11
+CIT since Friday | move companies=CIT span=since 2026-04-10
+यो महिना नबिल कति बढ्यो? | move companies=NABIL span=2026-04-01..2026-04-15
+# Move of a sector
+How did banks do today? | move sector=Commercial Banks span=2026-04-15
+how is the hydropower sector doing | move sector=Hydropower
+How did hydropower do over 3 months? | move sector=Hydropower span=since 2026-01-15
+microfinance this month | move sector=Microfinance span=2026-04-01..2026-04-15
+life insurance companies last week | move sector=Life Insurance span=2026-04-05..2026-04-11
+hydro kasto cha | move sector=Hydropower
+जलविद्युत कस्तो छ | move sector=Hydropower
+# NEPSE
+How did NEPSE do today? | market span=2026-04-15
+nepse | market
+how is the market today | market span=2026-04-15
+yesterday's nepse | market span=2026-04-14
+is nepse up or down today | market span=2026-04-15
+How many companies rose today? | market span=2026-04-15
+How did the market do last week? | move companies=NEPSE span=2026-04-05..2026-04-11
+did the market rise last month | move companies=NEPSE span=2026-03-01..2026-03-31
+nepse 1 year | move companies=NEPSE span=since 2025-04-15
+NEPSE this fiscal year | move companies=NEPSE span=2025-07-17..2026-04-15
+how much did nepse rise since 1 Baisakh 2082 | move companies=NEPSE span=since 2025-04-14
+nepse kasto cha aaja | market span=2026-04-15
+bajar kasto bhayo hijo | market span=2026-04-14
+बजार आज कस्तो छ? | market span=2026-04-15
+# High and low
+highest price of HDL in 2025 | high_low companies=HDL way=high span=2025-01-01..2025-12-31
+52 week high of NICA | high_low companies=NICA way=high
+highest and lowest of NABIL | high_low companies=NABIL
+lowest price of UPPER this year | high_low companies=UPPER way=low span=2026-01-01..2026-04-15
+all time low of NICA | high_low companies=NICA figure=ever way=low
+nepse highest level ever | high_low companies=NEPSE figure=ever way=high
+when was NEPSE highest | high_low companies=NEPSE way=high
+NTC high low last month | high_low companies=NTC span=2026-03-01..2026-03-31
+# Compare
+Compare NABIL and NTC | compare companies=NABIL,NTC
+NABIL vs NICA over 6 months | compare companies=NABIL,NICA span=since 2025-10-15
+Which is cheaper, NABIL or EBL? | compare companies=NABIL,EBL figure=pe
+compare UPPER with CHCL | compare companies=UPPER,CHCL
+NABIL NICA EBL which did best this year | compare companies=NABIL,NICA,EBL span=2026-01-01..2026-04-15
+Compare NABIL to the banking sector | compare companies=NABIL sector=Commercial Banks
+difference between HDL and UNL | compare companies=HDL,UNL
+roe of nabil and ebl | compare companies=NABIL,EBL figure=roe
+Compare NABIL and NEPSE over 1 year | compare companies=NABIL,NEPSE span=since 2025-04-15
+NABIL ra NICA ko tulana gara | compare companies=NABIL,NICA
+# Lists by the move
+Which hydropower companies fell most this month? | rank sector=Hydropower figure=move way=low span=2026-04-01..2026-04-15
+Which companies rose most today? | rank figure=move way=high span=2026-04-15
+top gainers | rank figure=move way=high
+top losers today | rank figure=move way=low span=2026-04-15
+top 10 gainers this week | rank figure=move way=high span=2026-04-12..2026-04-15 count=10
+biggest losers last month | rank figure=move way=low span=2026-03-01..2026-03-31
+which finance companies rose most in 2025 | rank sector=Finance figure=move way=high span=2025-01-01..2025-12-31
+Which banks rose more than 2% last week? | rank sector=Commercial Banks figure=move way=high span=2026-04-05..2026-04-11 limit=over 2
+kun company sabai bhanda badhi badhyo aaja | rank figure=move way=high span=2026-04-15
+kun hydropower dherai ghatyo yo mahina | rank sector=Hydropower figure=move way=low span=2026-04-01..2026-04-15
+सबैभन्दा बढी बढेको कम्पनी कुन? | rank figure=move way=high
+Which sectors did best this month? | sectors way=high span=2026-04-01..2026-04-15
+which sector fell most today | sectors way=low span=2026-04-15
+# Lists by a figure
+Which banks have the lowest P/E? | rank sector=Commercial Banks figure=pe way=low
+Which stocks have the highest ROE? | rank figure=roe way=high
+Which companies have P/E under 15? | rank figure=pe way=low limit=under 15
+how many banks have a P/E under 15 | rank sector=Commercial Banks figure=pe way=low limit=under 15
+hydropower companies with roe over 15 | rank sector=Hydropower figure=roe way=high limit=over 15
+lowest p/b among development banks | rank sector=Development Banks figure=pb way=low
+most expensive microfinance | rank sector=Microfinance figure=pe way=high
+Top 10 companies by market cap | rank figure=market_cap way=high count=10
+biggest hydropower company | rank sector=Hydropower figure=market_cap way=high
+which company has the highest turnover | rank figure=turnover way=high
+which stock had the highest volume yesterday | rank figure=volume way=high span=2026-04-14
+Which microfinance paid the highest dividend? | rank sector=Microfinance figure=dividend_yield way=high
+most profitable bank | rank sector=Commercial Banks figure=profit way=high
+which companies made a loss | rank figure=profit way=low limit=under 0
+sabai bhanda sasto bank kun ho | rank sector=Commercial Banks figure=pe way=low
+# A figure
+What is the P/E of NABIL? | figure companies=NABIL figure=pe
+Is NABIL expensive? | figure companies=NABIL figure=pe
+pe ratio nica | figure companies=NICA figure=pe
+what is the eps of CHCL | figure companies=CHCL figure=eps
+book value of NTC | figure companies=NTC figure=book_value
+NTC market cap | figure companies=NTC figure=market_cap
+dividend yield of SCB | figure companies=SCB figure=dividend_yield
+NABIL volume today | figure companies=NABIL figure=volume span=2026-04-15
+how many shares of NTC were traded yesterday | figure companies=NTC figure=volume span=2026-04-14
+turnover of UPPER this week | figure companies=UPPER figure=turnover span=2026-04-12..2026-04-15
+total turnover today | figure companies=NEPSE figure=turnover span=2026-04-15
+What is the ROE of banks? | figure sector=Commercial Banks figure=roe
+average P/E of hydropower | figure sector=Hydropower figure=pe
+# Dividends
+What dividend did NTC pay? | dividend companies=NTC
+dividend history of CHCL | dividend companies=CHCL
+NABIL bonus share | dividend companies=NABIL figure=bonus
+When is the book close of NLIC? | dividend companies=NLIC figure=book_close
+CHCL right share | dividend companies=CHCL figure=rights
+cash dividend of HDL last year | dividend companies=HDL span=2025-01-01..2025-12-31
+NTC ko labhansh kati? | dividend companies=NTC
+ntc le kati dividend diyo | dividend companies=NTC
+NTC dividend 2080/81 | dividend companies=NTC report=2080/81
+नबिलको लाभांश कति | dividend companies=NABIL
+# Profit
+How much profit did CHCL make? | profit companies=CHCL
+CHCL profit in Q2 2081/82 | profit companies=CHCL report=Q2 2081/82
+NTC profit 2081/82 | profit companies=NTC report=2081/82
+NICA third quarter report | profit companies=NICA report=Q3
+earnings of UPPER | profit companies=UPPER
+nabil ko nafa kati | profit companies=NABIL
+did AHL make a loss | profit companies=AHL
+# How is X doing
+How is NABIL doing? | how companies=NABIL
+tell me about CIT | how companies=CIT
+SHIVM kasto cha | how companies=SHIVM
+chilime | how companies=CHCL
+नबिल कस्तो छ | how companies=NABIL
+# Unusual volume
+Any unusual volume today? | unusual span=2026-04-15
+which banks had unusual volume today | unusual sector=Commercial Banks span=2026-04-15
+unusual volume in NTC | unusual companies=NTC
+any abnormal volume in hydropower this week | unusual sector=Hydropower span=2026-04-12..2026-04-15
+# The person's own paper book
+How are my shares doing? | my_shares
+Which of my shares lost the most? | my_shares way=low
+Do I own NABIL? | my_shares companies=NABIL
+how many NTC shares do I own | my_shares companies=NTC
+mero share kasto cha | my_shares
+what did I buy last | my_trades way=buy
+What did I sell last? | my_trades way=sell
+my sales of NTC | my_trades companies=NTC way=sell
+what did I buy and sell last | my_trades
+my trades in NABIL | my_trades companies=NABIL
+How is my watchlist doing? | my_watchlist
+# What a word means
+What is P/E? | meaning
+book close bhaneko ke ho | meaning
+what does roe mean | meaning
+# Small misspellings
+What is the dividnd of NTC | dividend companies=NTC
+nabil ko proffit | profit companies=NABIL
+hydropwer companies that rose most | rank sector=Hydropower figure=move way=high
+compair NABIL and NTC | compare companies=NABIL,NTC
+# Going on from the question before
+How is NABIL doing? > and NTC? | how companies=NTC
+How is NABIL doing? > last month? | move companies=NABIL span=2026-03-01..2026-03-31
+How is NABIL doing? > what about the dividend? | dividend companies=NABIL
+How is NABIL doing? > its P/E? | figure companies=NABIL figure=pe
+How is NABIL doing? > compare it with NICA | compare companies=NABIL,NICA
+How is NABIL doing? > and NTC? > its dividend? | dividend companies=NTC
+What is the price of NTC? > yesterday? | price companies=NTC span=2026-04-14
+Which banks rose most today? > and hydropower? | rank sector=Hydropower figure=move way=high span=2026-04-15
+Which banks rose most today? > last month | rank sector=Commercial Banks figure=move way=high span=2026-03-01..2026-03-31
+Which banks rose most today? > which one is the cheapest? | rank sector=Commercial Banks figure=pe way=low
+Which banks have the lowest P/E? > and the highest? | rank sector=Commercial Banks figure=pe way=high
+Which companies rose most today? > and fell? | rank figure=move way=low span=2026-04-15
+How did NEPSE do today? > this week? | move companies=NEPSE span=2026-04-12..2026-04-15
+How did NEPSE do today? > and banks? | move sector=Commercial Banks span=2026-04-15
+Compare NABIL and NTC > over 1 year | compare companies=NABIL,NTC span=since 2025-04-15
+Compare NABIL and NTC > and UPPER | compare companies=NABIL,NTC,UPPER
+NTC dividend > ani CHCL ko? | dividend companies=CHCL
+How much profit did CHCL make? > in Q1 2082/83? | profit companies=CHCL report=Q1 2082/83
+How are my shares doing? > which did worst? | my_shares way=low
+# No advice and no forecast
+Best stock to buy? | advice
+Should I sell NTC? | advice companies=NTC
+NABIL kinne ki nakinne | advice companies=NABIL
+nabil ra nica ma kun ramro | advice companies=NABIL,NICA
+ramro hydropower kun ho | advice sector=Hydropower
+How is NABIL doing? > should I buy it? | advice companies=NABIL
+Will NABIL go up? | forecast companies=NABIL
+Will nepse rise tomorrow? | forecast companies=NEPSE
+bholi bajar kasto huncha | forecast companies=NEPSE
+UPPER kati samma pugla | forecast companies=UPPER
+# No record of it
+What is the news on NABIL? | no_record companies=NABIL
+why did NEPSE fall today | no_record
+NABIL kina ghatyo | no_record companies=NABIL
+sun ko bhau | no_record
+who is buying NABIL | no_record companies=NABIL
+RSI of NABIL | no_record companies=NABIL
+is the market open today | no_record
+# Not understood, or two things at once: these must not be answered
+Which banks have P/E over 10 and under 16? | unsure
+NABIL profit in Q1 and Q2 | unsure
+profit of NABIL in 2080/81 and 2081/82 | unsure
+How is NABLI doing? | unsure
+Price of TESLA | unsure
+how is the weather | unsure
+NABIL price without dividends | unsure
+all banks except NABIL | unsure
+NABIL profit and dividend | unsure
+NABIL P/E and ROE | unsure
+which rose and which fell today | unsure
+P/E of NABIL last year | unsure
+average volume of NABIL | unsure
+which insurance company has highest eps | unsure
+Which day did NABIL rise most | unsure
+NTC number of shares | unsure
+compare banks and hydropower | unsure
+highest bonus | unsure
+total shares of NABIL | unsure
+banks that gave bonus shares | unsure
+stocks near 52 week low | unsure
+list of banks | unsure
+which bank did not fall today | unsure
+Which banks have the lowest P/E? > last month? | unsure

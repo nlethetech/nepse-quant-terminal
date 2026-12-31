@@ -8,9 +8,9 @@
 
     ./nqt-connect helper     read your own shares from MeroShare and TMS (helper/README.md)
 
-    ./nqt-connect ai setup   choose the AI analyst: Ollama (local), OpenAI or Claude (your own API key)
+    ./nqt-connect ai setup   choose the analyst: NEPSE-Q (no AI, no key), Ollama (local), OpenAI or Claude (your own API key)
     ./nqt-connect ai status  show the AI provider, model and whether a key is saved (never the key)
-    ./nqt-connect ai off     delete saved AI keys and go back to local Ollama
+    ./nqt-connect ai off     delete saved AI keys and go back to NEPSE-Q
 
 With a key made with "Paper trading" ticked, the terminal also uses your
 nepsequant.com paper portfolio as its paper book (apps/tui/io/website_book.py):
@@ -247,7 +247,7 @@ AI_KEY_PAGES = {
     "openai": "https://platform.openai.com/api-keys",
     "anthropic": "the Claude Console (platform.claude.com) under API keys",
 }
-AI_NAMES = {"ollama": "Ollama", "openai": "OpenAI", "anthropic": "Anthropic (Claude)"}
+AI_NAMES = {"nepse_q": "NEPSE-Q", "ollama": "Ollama", "openai": "OpenAI", "anthropic": "Anthropic (Claude)"}
 
 
 def _ai_default_model(provider: str) -> str:
@@ -282,14 +282,24 @@ def ai_setup(
 
     if provider is None:
         print("Which AI should the terminal's analyst use?")
-        print("  1) ollama     free, runs on this computer (install from ollama.com)")
-        print("  2) openai     your own OpenAI API key (default model gpt-6.1-terra)")
-        print("  3) anthropic  your own Anthropic API key for Claude (default claude-opus-5-5; low-cost claude-haiku-5-5)")
-        answer = str(ask("Choose 1, 2 or 3 [1]: ")).strip().lower() or "1"
-        provider = {"1": "ollama", "2": "openai", "3": "anthropic"}.get(answer, answer)
-    provider = str(provider).strip().lower()
+        print("  1) nepse_q    free, no AI model and no key: answers questions from the records by fixed rules")
+        print("  2) ollama     free, an AI model on this computer (install from ollama.com)")
+        print("  3) openai     your own OpenAI API key (default model gpt-6.1-terra)")
+        print("  4) anthropic  your own Anthropic API key for Claude (default claude-opus-5-5; low-cost claude-haiku-5-5)")
+        answer = str(ask("Choose 1, 2, 3 or 4 [1]: ")).strip().lower() or "1"
+        provider = {"1": "nepse_q", "2": "ollama", "3": "openai", "4": "anthropic"}.get(answer, answer)
+    provider = str(provider).strip().lower().replace("-", "_")
+    if provider == "nepse_q":
+        set_active_agent("nepse_q")
+        return "\n".join(
+            [
+                "Analyst set to NEPSE-Q. It answers questions from the records on this computer, without an AI model or a key.",
+                "It does not review picks or write briefs. For those, run ./nqt-connect ai setup again and pick an AI model.",
+                "Open the terminal's Agents tab (key 5) to use it.",
+            ]
+        )
     if provider not in ai_settings.PROVIDERS:
-        raise ConnectError("Choose one of: ollama, openai, anthropic.")
+        raise ConnectError("Choose one of: nepse_q, ollama, openai, anthropic.")
 
     key = ""
     notes: list[str] = []
@@ -330,12 +340,14 @@ def ai_setup(
 def ai_status(*, ollama_models: Any = None) -> str:
     """Provider, model and key presence - never the key itself."""
     from backend.agents import ai_settings, llm_ollama
-    from backend.agents.runtime_config import load_active_agent_config
+    from backend.agents.runtime_config import DEFAULT_AGENT_PRESET, load_active_agent_config
 
     cfg = load_active_agent_config()
-    backend = str(cfg.get("backend") or "ollama")
+    backend = str(cfg.get("backend") or DEFAULT_AGENT_PRESET)
     name = {"claude": "Claude CLI", "gemma4_mlx": "Gemma 4 MLX"}.get(backend) or AI_NAMES.get(backend, backend)
     lines = [f"AI analyst: {name} · {cfg.get('model') or 'default'}"]
+    if backend == "nepse_q":
+        lines = ["AI analyst: NEPSE-Q (fixed rules, no AI model and no key)"]
     for provider in ai_settings.CLOUD_PROVIDERS:
         _key, source = ai_settings.get_api_key(provider)
         where = {"env": f"yes (from {ai_settings.ENV_KEYS[provider]})", "file": "yes (saved on this computer)"}.get(source, "no")
@@ -355,13 +367,13 @@ def ai_status(*, ollama_models: Any = None) -> str:
 
 def ai_off() -> str:
     from backend.agents import ai_settings
-    from backend.agents.runtime_config import load_active_agent_config, set_active_agent
+    from backend.agents.runtime_config import DEFAULT_AGENT_PRESET, load_active_agent_config, set_active_agent
 
     removed = ai_settings.clear_ai_settings()
     lines = ["Removed the saved AI keys and settings." if removed else "No saved AI keys to remove."]
     if str(load_active_agent_config().get("backend") or "") in ai_settings.CLOUD_PROVIDERS:
-        set_active_agent("ollama")
-        lines.append("The analyst is back on Ollama (local, free).")
+        set_active_agent(DEFAULT_AGENT_PRESET)
+        lines.append("The analyst is back on NEPSE-Q, which needs no AI model and no key.")
     for provider, env_name in ai_settings.ENV_KEYS.items():
         if os.environ.get(env_name, "").strip():
             lines.append(f"{env_name} is still set in your environment; unset it to stop using that key.")
@@ -379,13 +391,13 @@ def main(argv: list[str] | None = None) -> int:
         book = commands.add_parser(name, help=text)
         book.add_argument("--json", action="store_true", help="print the raw data")
     commands.add_parser("helper", help="read your own shares from MeroShare and TMS, on this computer")
-    ai = commands.add_parser("ai", help="choose the AI analyst: ollama, openai or anthropic (Claude)")
+    ai = commands.add_parser("ai", help="choose the analyst: nepse_q (no AI, no key), ollama, openai or anthropic (Claude)")
     ai_commands = ai.add_subparsers(dest="ai_command", required=True)
     setup = ai_commands.add_parser("setup", help="pick a provider, paste a key (hidden) and a model")
-    setup.add_argument("--provider", choices=["ollama", "openai", "anthropic"], help="skip the question")
+    setup.add_argument("--provider", choices=["nepse_q", "ollama", "openai", "anthropic"], help="skip the question")
     setup.add_argument("--model", help="model name; omit to be asked (Enter keeps the default)")
     ai_commands.add_parser("status", help="show provider, model and whether keys are saved")
-    ai_commands.add_parser("off", help="delete saved AI keys and go back to local Ollama")
+    ai_commands.add_parser("off", help="delete saved AI keys and go back to NEPSE-Q")
     args = parser.parse_args(argv)
 
     try:

@@ -55,6 +55,7 @@ from backend.agents.ai_settings import (
 from backend.agents.llm_anthropic import CHEAP_ANTHROPIC_MODEL
 from backend.agents.runtime_config import (
     ACTIVE_AGENT_FILE,
+    DEFAULT_AGENT_PRESET,
     REMEMBERED_MODEL_PRESETS,
     list_agent_backends,
     load_active_agent_config,
@@ -65,7 +66,7 @@ AGENT_ARCHIVE_RENDER_LIMIT = 60
 # An answer may look things up first (a few tool rounds), so allow more than one model call.
 AGENT_CHAT_TIMEOUT_SECS = 150
 AGENT_BRIEF_RETRY_SECS = 600  # provider not set up: check again in 10 minutes
-AGENT_SWITCH_USAGE = "Usage: /agent <ollama|openai|anthropic|claude|gemma4_mlx> [model]"
+AGENT_SWITCH_USAGE = "Usage: /agent <nepse_q|ollama|openai|anthropic|claude|gemma4_mlx> [model]"
 
 
 def _error_line(text: str) -> str:
@@ -326,18 +327,20 @@ class AgentChatMixin:
 
     def _agent_runtime_summary(self) -> str:
         cfg = load_active_agent_config()
-        backend = str(cfg.get("backend") or "ollama")
+        backend = str(cfg.get("backend") or DEFAULT_AGENT_PRESET)
         parts = [self._agent_header_label()]
         key_status = self._agent_key_status(backend)
         if key_status:
             parts.append(key_status)
+        if backend == "nepse_q":
+            parts.append("answers from the records by fixed rules, no AI model or key")
         if backend == "anthropic":
             parts.append(f"low-cost option: /model {CHEAP_ANTHROPIC_MODEL}")
         return " | ".join(parts)
 
     def _agent_backends_help(self) -> str:
         parts = [
-            f"{row['id']} ({row.get('model') or 'no default model'})"
+            f"{row['id']} ({row.get('model') or ('no AI model or key needed' if row['id'] == 'nepse_q' else 'no default model')})"
             for row in list_agent_backends()
             if row["id"] != "gemma4_experimental"
         ]
@@ -440,6 +443,7 @@ class AgentChatMixin:
                     color,
                     ts=item.get("ts"),
                     provider=item.get("provider"),
+                    keep_lines=item.get("provider") == "nepse_q",
                 )
             self._append_chat_note("RECENT")
         for item in recent:
@@ -453,7 +457,7 @@ class AgentChatMixin:
                 color,
                 ts=item.get("ts"),
                 provider=item.get("provider"),
-                keep_lines=str(item.get("message") or "").startswith("BRIEF ·"),
+                keep_lines=str(item.get("message") or "").startswith("BRIEF ·") or item.get("provider") == "nepse_q",
             )
         if bool(getattr(self, "_agent_typing_visible", False)):
             self._animate_agent_typing()
@@ -606,7 +610,7 @@ class AgentChatMixin:
             self.call_from_thread(self._append_chat, "AGENT", answer, LOSS_HI)
             self.call_from_thread(self._set_status, _error_line(answer))
             return
-        self.call_from_thread(self._append_chat, "AGENT", answer, PURPLE)
+        self.call_from_thread(self._append_chat, "AGENT", answer, PURPLE, keep_lines=provider == "nepse_q")
         info = dict(result.get("info") or {})
         status = f"Agent responded │ {self._agent_header_label()}"
         if info.get("seconds"):
@@ -936,7 +940,12 @@ class AgentChatMixin:
                     return True
                 model = " ".join(parts[1:]).strip()
                 cfg = load_active_agent_config()
-                preset = str(cfg.get("selected_preset") or cfg.get("backend") or "ollama")
+                preset = str(cfg.get("selected_preset") or cfg.get("backend") or DEFAULT_AGENT_PRESET)
+                if preset == "nepse_q":
+                    text = "NEPSE-Q has no model to choose. For an AI model use /agent ollama, /agent openai or /agent anthropic."
+                    self._append_chat_note(text)
+                    self._set_status(text)
+                    return True
                 saved = set_active_agent(preset, model=model)
                 if preset in REMEMBERED_MODEL_PRESETS:
                     self._remember_agent_model(preset, model)
@@ -973,7 +982,7 @@ class AgentChatMixin:
             return True
         if command == "/help":
             self._set_status(
-                "Agent commands: /brief, /proactive on|off, /agent, /agent list, /agent ollama|openai|anthropic|claude|gemma4_mlx [model], "
+                "Agent commands: /brief, /proactive on|off, /agent, /agent list, /agent nepse_q|ollama|openai|anthropic|claude|gemma4_mlx [model], "
                 "/model <name>, /history, /recent, /clear, /stop"
             )
             return True

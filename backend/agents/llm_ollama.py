@@ -108,7 +108,7 @@ def no_models_message() -> str:
 
 
 def not_running_message(host: str) -> str:
-    return f"ERROR: Ollama is not running at {host}. Open the Ollama app (or run: ollama serve), or switch with /agent openai or /agent anthropic."
+    return f"ERROR: Ollama is not running at {host}. Open the Ollama app (or run: ollama serve), or switch with /agent nepse_q (no AI model needed), /agent openai or /agent anthropic."
 
 
 def context_window(*texts: str, max_tokens: int = 0) -> int:
