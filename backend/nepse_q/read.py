@@ -46,7 +46,7 @@ class Reading:
     companies: tuple[str, ...] = ()  # symbols; "NEPSE" is the index
     sector: str = ""
     figure: str = ""  # a key of records.FIGURES, "move", or a part of a dividend
-    way: str = ""  # "high" or "low": which end of a list
+    way: str = ""  # "high" or "low": which end of a list; "buy" or "sell": which of your trades
     span: Span | None = None
     count: int = 0
     limit: str = ""  # "under 15", "over 5", "at least 10", "at most 10"
@@ -84,6 +84,7 @@ class Pieces:
     count: int = 0
     limit: str = ""
     report: str = ""
+    twice: str = ""  # a number, a year or a quarter that was named more than once, each time another one
     high: bool = False
     low: bool = False
     mine: str = ""  # "shares", "watchlist" or "trades"
@@ -144,6 +145,10 @@ def pieces(asked: str, g: Ground, corrected: bool = False) -> Pieces:
         """The first place the pattern fits. All its places are blanked out."""
         nonlocal t
         m = pattern.search(t)
+        if m and pattern in (_YEAR, _QUARTER, _LIMIT, _COUNT):
+            named = dict.fromkeys(" ".join(x[0].lower().split()) for x in pattern.finditer(t))
+            if len(named) > 1:  # only the first is kept, so the question must not be answered
+                p.twice = p.twice or " and ".join(named)
         if m:
             t = pattern.sub(lambda x: " " * len(x[0]), t)
         return m
@@ -340,6 +345,8 @@ def _whole(p: Pieces, g: Ground) -> Reading:
             "I only know quarters and fiscal years for the profit of a company.",
             those=[f"How much profit did {s} make in {p.report}?" for s in p.companies[:1]],
         )
+    if p.twice:
+        return _unsure(p, f"That names {p.twice} at once. Ask for one at a time.")
     if p.limit and r.kind != "rank" or p.count and r.kind not in ("rank", "sectors", "unusual"):
         return _unsure(p, "I did not understand the number in that question.")
     fits = {"history": r.kind in ("dividend", "profit"), "total": r.kind in ("figure", "profit", "rank")}
@@ -356,7 +363,9 @@ def _whole(p: Pieces, g: Ground) -> Reading:
 
 
 def _when(span: Span) -> str:
-    return f"{span.first:%-d %B %Y}" if span.one else f"{span.first:%-d %B %Y} to {span.last:%-d %B %Y}"
+    # not %-d: Windows does not know it
+    first, last = (f"{d.day} {d:%B %Y}" for d in (span.first, span.last))
+    return first if span.one else f"{first} to {last}"
 
 
 def _and(those: Sequence[str]) -> str:
@@ -366,8 +375,9 @@ def _and(those: Sequence[str]) -> str:
 def _of_mine(p: Pieces) -> Reading:
     """The person's own paper shares, watchlist and trades."""
     if p.mine == "trades":
+        bought, sold = bool(words.BOUGHT.search(p.text)), bool(words.SOLD.search(p.text))
         return (
-            Reading("my_trades", p.companies)
+            Reading("my_trades", p.companies, way="" if bought == sold else "buy" if bought else "sell")
             if not p.things and not p.span
             else _unsure(p, "I can only show your latest paper trades.", those=["What did I buy last?"])
         )

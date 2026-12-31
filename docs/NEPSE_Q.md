@@ -184,7 +184,7 @@ An answer names its day or its quarter. When there is nothing on record, raise `
 
 ### Run the check
 
-`backend/nepse_q/questions.txt` is the practice file: 205 questions, each with the reading that is right.
+`backend/nepse_q/questions.txt` is the practice file: 211 questions, each with the reading that is right.
 
 ```text
 Which banks have the lowest P/E? | rank sector=Commercial Banks figure=pe way=low
@@ -200,7 +200,7 @@ python -m backend.nepse_q --check tests/unit/nepse_q_unseen.txt
 python -m pytest tests/unit/test_nepse_q.py tests/unit/test_nepse_q_wiring.py
 ```
 
-The first prints each question that is read wrong, and a score. The rules were written with this file at hand, so all 205 are read right, and that says little about new questions. The second is the honest one: 40 questions that were written before they were ever tried and that nothing was changed for. 29 of them were read right, and the other 11 were refused. None was answered as another question. Please do not change the rules for a line of that file. Add a question of your own like it to the practice file and make that one work.
+The first prints each question that is read wrong, and a score. The rules were written with this file at hand, so all 211 are read right, and that says little about new questions. The second is the honest one: 40 questions that were written before they were ever tried and that nothing was changed for. 29 of them were read right, and the other 11 were refused. None was answered as another question. Please do not change the rules for a line of that file. Add a question of your own like it to the practice file and make that one work.
 
 The check covers how questions are read. The tests cover the answers, on a small made-up market.
 

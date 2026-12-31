@@ -123,6 +123,7 @@ def ask(database):
     ("Which of my shares did worst?", ["EBL did worst of your 2"]),
     ("Do I own UPPER?", ["You do not hold UPPER"]),
     ("What did I buy last?", ["bought 100 NABIL at Rs 500 on 1 April 2026"]),
+    ("What did I sell last?", ["There are no paper sales on record"]),
     ("How is my watchlist doing?", ["You follow 1 company"]),
     ("What is P/E?", ["price of a share divided by"]),
 ])
@@ -273,3 +274,19 @@ def test_the_command_line(capsys):
     assert "read as expected" in capsys.readouterr().out
     assert main(["--read", "How is NABIL doing?", "and NTC?"]) == 0
     assert capsys.readouterr().out.strip() == "how companies=NTC"
+
+
+def test_a_purchase_is_not_shown_for_a_sale(ask):
+    trades = [
+        {"date": "2026-04-09", "action": "SELL", "symbol": "EBL", "qty": 20, "price": 700.0, "pnl_pct": 4.0},
+        {"date": "2026-04-01", "action": "BUY", "symbol": "NABIL", "qty": 100, "price": 500.0, "pnl_pct": None},
+    ]
+    book = {**BOOK, "trades": trades}
+    assert "purchase on record: bought 100 NABIL" in ask("What did I buy last?", book=book).text
+    assert "sale on record: sold 20 EBL" in ask("What did I sell last?", book=book).text
+    assert "trade on record: sold 20 EBL" in ask("What was my last trade?", book=book).text
+
+
+def test_two_limits_are_not_answered_as_one(ask):
+    said = ask("Which banks have P/E over 10 and under 16?")
+    assert "over 10 and under 16" in said.text and not said.rows

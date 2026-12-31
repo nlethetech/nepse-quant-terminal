@@ -157,7 +157,10 @@ Which of my shares lost the most? | my_shares way=low
 Do I own NABIL? | my_shares companies=NABIL
 how many NTC shares do I own | my_shares companies=NTC
 mero share kasto cha | my_shares
-what did I buy last | my_trades
+what did I buy last | my_trades way=buy
+What did I sell last? | my_trades way=sell
+my sales of NTC | my_trades companies=NTC way=sell
+what did I buy and sell last | my_trades
 my trades in NABIL | my_trades companies=NABIL
 How is my watchlist doing? | my_watchlist
 # What a word means
@@ -209,6 +212,9 @@ who is buying NABIL | no_record companies=NABIL
 RSI of NABIL | no_record companies=NABIL
 is the market open today | no_record
 # Not understood, or two things at once: these must not be answered
+Which banks have P/E over 10 and under 16? | unsure
+NABIL profit in Q1 and Q2 | unsure
+profit of NABIL in 2080/81 and 2081/82 | unsure
 How is NABLI doing? | unsure
 Price of TESLA | unsure
 how is the weather | unsure

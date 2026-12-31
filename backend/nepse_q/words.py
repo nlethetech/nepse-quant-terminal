@@ -124,6 +124,7 @@ HOLD = word(
     r"own(?:ed)?|hold(?:ing|ings)?|portfolio|positions?|bought|buy|sold|sell|invest(?:ed|ments?)?|average (?:cost|price)|wacc|paper"
 )
 WATCHLIST = word(r"watch ?lists?|follow(?:ing|ed)?")
+BOUGHT, SOLD = word(r"buy|bought|purchases?"), word(r"sell|sold|sales?")
 TRADES = word(
     r"trades?|transactions?|purchases?|sales?|(?:did i|i) (?:last )?(?:buy|bought|sell|sold)|(?:buy|bought|sell|sold) last"
 )

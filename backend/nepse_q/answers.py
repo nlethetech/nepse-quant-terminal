@@ -973,10 +973,15 @@ def my_watchlist(r: Reading, rec: Records) -> Answer:
 
 @kind("my_trades")
 def my_trades(r: Reading, rec: Records) -> Answer:
-    every = [t for t in rec.mine.get("trades") or [] if not r.companies or t.get("symbol") in r.companies]
+    every = [
+        t
+        for t in rec.mine.get("trades") or []
+        if (not r.companies or t.get("symbol") in r.companies) and r.way in ("", str(t.get("action")).lower())
+    ]
+    what = {"buy": "purchase", "sell": "sale"}.get(r.way, "trade")
     whose = f" of {_and(r.companies)}" if r.companies else ""
     if not every:
-        return Answer(f"There are no paper trades{whose} on record.", say=("How are my shares doing?",))
+        return Answer(f"There are no paper {what}s{whose} on record.", say=("How are my shares doing?",))
 
     def told(t: dict) -> str:
         price = f" at Rs {number(float(t['price']))}" if t.get("price") else ""
@@ -984,7 +989,7 @@ def my_trades(r: Reading, rec: Records) -> Answer:
         return f"{'bought' if str(t.get('action')).upper() == 'BUY' else 'sold' if str(t.get('action')).upper() == 'SELL' else str(t.get('action')).lower()} {grouped(float(t.get('qty') or 0))} {t['symbol']}{price}{gain}"
 
     return Answer(
-        f"Your last paper trade{whose} on record: {told(every[0])} on {day(every[0]['date'])}.",
+        f"Your last paper {what}{whose} on record: {told(every[0])} on {day(every[0]['date'])}.",
         tuple((day(t["date"]), told(t)) for t in every[:SHOWN]) if len(every) > 1 else (),
         ("How are my shares doing?",),
     )
