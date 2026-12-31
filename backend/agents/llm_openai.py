@@ -64,6 +64,7 @@ MOVE_DAYS = 7
 CHECK_EVERY_S = 86400.0
 CHECK_TIMEOUT_S = 5.0
 _CHECKED: dict[str, float] = {}  # model -> when its shutdown day was last looked up
+_MOVED: dict[str, tuple[str, str]] = {}  # model -> what took its place then, and the line that says so
 
 
 def served_model(model: Optional[str]) -> str:
@@ -202,8 +203,9 @@ def _moved(model: str, *, gone: bool, urlopen: Optional[Callable[..., Any]], tod
         return model, ""
     now = time.monotonic()
     if not gone and now - _CHECKED.get(model, float("-inf")) < CHECK_EVERY_S:
-        return model, ""
+        return _MOVED.get(model, (model, ""))  # NEPSE_AGENT_MODEL goes on naming the old one
     _CHECKED[model] = now
+    _MOVED.pop(model, None)
     today = today or dt.date.today()
     try:
         offered, day = _look_up(model, urlopen)
@@ -219,7 +221,8 @@ def _moved(model: str, *, gone: bool, urlopen: Optional[Callable[..., Any]], tod
     _remember(new)
     _CHECKED[new] = now
     when = f"OpenAI shuts {model} down on {day.isoformat()}" if day and day > today else f"OpenAI no longer offers {model}"
-    return new, f"{when}, so the terminal now uses {new}. Choose another with /model <name>."
+    _MOVED[model] = new, f"{when}, so the terminal now uses {new}. Choose another with /model <name>."
+    return _MOVED[model]
 
 
 def _noted(answer: str, note: str, purpose: str) -> str:

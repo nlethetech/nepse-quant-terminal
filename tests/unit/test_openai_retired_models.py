@@ -60,6 +60,7 @@ class OpenAI:
 def openai(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
     monkeypatch.setattr(llm_openai, "_CHECKED", {})
+    monkeypatch.setattr(llm_openai, "_MOVED", {})
     monkeypatch.setattr(runtime_config, "ACTIVE_AGENT_FILE", tmp_path / "active_agent.json")
 
 
@@ -91,6 +92,16 @@ def test_a_model_that_is_gone_is_replaced_after_the_refusal(model, new):
     assert [b["model"] for b in server.asked] == [model, new]
     assert f"OpenAI no longer offers {model}, so the terminal now uses {new}." in answer
     assert "temperature" in server.asked[0] and "temperature" not in server.asked[1]
+
+
+@pytest.mark.parametrize("model", ["gpt-6.1-terra", "gpt-4o-mini"])
+def test_a_model_that_is_still_asked_for_does_not_come_back(model):
+    """NEPSE_AGENT_MODEL is not ours to change: it names the old model again with every question."""
+    server = OpenAI({"gpt-6.1-terra": SOON, "gpt-6-luna": None})
+    answers = [ask(server, model) for _ in range(3)]
+    assert [b["model"] for b in server.asked][-3:] == ["gpt-6-luna"] * 3
+    assert all("so the terminal now uses gpt-6-luna" in a for a in answers)
+    assert server.looked.count(model) == (1 if model == "gpt-6.1-terra" else 2)
 
 
 def test_a_shut_down_day_in_the_past_counts_as_gone():
