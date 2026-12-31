@@ -147,16 +147,16 @@ def test_token_caps_differ_for_chat_and_analysis(monkeypatch):
 
 def test_display_label_shows_provider_and_model():
     assert aa.agent_display_label({"backend": "anthropic", "model": "claude-opus-5-5"}) == "CLAUDE · claude-opus-5-5"
-    assert aa.agent_display_label({"backend": "openai", "model": "gpt-5-mini"}) == "OPENAI · gpt-5-mini"
+    assert aa.agent_display_label({"backend": "openai", "model": "gpt-6.1-terra"}) == "OPENAI · gpt-6.1-terra"
     assert aa.agent_display_label({"backend": "ollama", "model": "llama3.2:latest"}) == "OLLAMA · llama3.2"
     assert aa.agent_display_label({"backend": "claude", "model": ""}) == "CLAUDE CLI"
 
 
 def test_new_presets_and_remembered_models(monkeypatch):
-    assert runtime_config.set_active_agent("openai")["model"] == "gpt-5-mini"
+    assert runtime_config.set_active_agent("openai")["model"] == "gpt-6.1-terra"
     assert runtime_config.set_active_agent("anthropic")["model"] == "claude-opus-5-5"
-    ai_settings.update_ai_settings(model="gpt-5", model_provider="openai")
-    assert runtime_config.set_active_agent("openai")["model"] == "gpt-5"
+    ai_settings.update_ai_settings(model="gpt-6-luna", model_provider="openai")
+    assert runtime_config.set_active_agent("openai")["model"] == "gpt-6-luna"
     assert runtime_config.set_active_agent("claude")["backend"] == "claude"  # the CLI preset is unchanged
 
 
@@ -224,7 +224,7 @@ def test_openai_request_body_and_headers(monkeypatch):
     assert request.get_header("Authorization") == f"Bearer {FAKE_OPENAI_KEY}"
     assert request.get_header("Content-type") == "application/json"
     body = fake.body()
-    assert body["model"] == "gpt-5-mini"
+    assert body["model"] == "gpt-6.1-terra"
     assert body["max_completion_tokens"] == 2500 and "max_tokens" not in body
     assert "temperature" not in body and body["reasoning_effort"] == "low"
     assert [m["role"] for m in body["messages"]] == ["system", "user", "user"]
@@ -234,6 +234,31 @@ def test_openai_non_reasoning_model_keeps_temperature(monkeypatch):
     body = llm_openai.build_request("q", system="s", model="gpt-4o-mini", max_tokens=100, purpose="analysis")
     assert body["temperature"] == 0.15 and "reasoning_effort" not in body
     assert llm_openai.build_request("q", system="s", model="gpt-5", max_tokens=100, purpose="analysis")["reasoning_effort"] == "medium"
+
+
+@pytest.mark.parametrize(("model", "reasons"), [
+    ("gpt-6.1-terra", True), ("gpt-6-luna", True), ("openai/gpt-6.1-terra", True), ("gpt-10", True), ("gpt-5-mini", True), ("o3", True),
+    ("gpt-4o-mini", False), ("gpt-4.1", False), ("gpt-4", False), ("llama-3.1-70b", False), ("", False),
+])
+def test_which_openai_models_reason(model, reasons):
+    body = llm_openai.build_request("q", system="s", model=model, max_tokens=100)
+    assert llm_openai.is_reasoning_model(model) is reasons
+    assert ("temperature" in body, "reasoning_effort" in body) == (not reasons, reasons)
+
+
+def test_a_saved_model_that_openai_shut_down_moves_to_the_default(monkeypatch):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    assert llm_openai.DEFAULT_OPENAI_MODEL not in llm_openai.RETIRED_MODELS
+    ai_settings.update_ai_settings(model="gpt-5-mini", model_provider="openai")  # what ./nqt-connect ai setup saved
+    assert runtime_config.set_active_agent("openai")["model"] == llm_openai.DEFAULT_OPENAI_MODEL
+    runtime_config.ACTIVE_AGENT_FILE.write_text(json.dumps({"selected_preset": "openai", "backend": "openai", "model": "gpt-5-mini"}))
+    assert runtime_config.load_active_agent_config()["model"] == llm_openai.DEFAULT_OPENAI_MODEL
+    assert runtime_config.set_active_agent("openai", model="gpt-4o-mini")["model"] == "gpt-4o-mini"  # still served: left alone
+
+
+def test_another_server_may_still_offer_the_old_model(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://models.example.com/v1")
+    assert llm_openai.served_model("gpt-5-mini") == "gpt-5-mini"
 
 
 @pytest.mark.parametrize(

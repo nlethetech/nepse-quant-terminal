@@ -8,14 +8,26 @@ Plain Chat Completions over urllib, so no extra package is needed:
 OpenAI-compatible server; https is required unless the server is on this
 computer. The key comes from ``OPENAI_API_KEY`` or ``./nqt-connect ai setup``.
 
-Reasoning models (gpt-5 family, o-series) take ``max_completion_tokens`` (which
+Reasoning models (gpt-5 and later, o-series) take ``max_completion_tokens`` (which
 also covers their hidden reasoning), a ``reasoning_effort`` and no temperature.
+From gpt-6 on, Chat Completions runs function tools only with ``reasoning_effort``
+"none", so answers that may look things up are sent that way.
+
+OpenAI retires its models. Once a day the model in use is looked up at
+``GET /models/{model}``, which says when it will be shut down. Within
+``MOVE_DAYS`` of that day, or when OpenAI has no such model any more, the next one
+of ``NEXT_MODELS`` that is still offered takes its place, is saved, and the chat
+says so. Only models of that list are ever chosen: each was looked at first, for
+what it costs and how it must be asked. ``NQT_OPENAI_KEEP_MODEL=1`` turns this off.
+Dates: https://developers.openai.com/api/docs/deprecations.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
+import re
 import socket
 import time
 import urllib.error
@@ -23,9 +35,11 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Optional
 
-from backend.agents.ai_settings import get_api_key, setting, redact_keys
+from backend.agents.ai_settings import get_api_key, redact_keys, setting, update_ai_settings
+from backend.agents.runtime_config import DEFAULT_OPENAI_MODEL
 
-DEFAULT_OPENAI_MODEL = "gpt-5-mini"
+# Shut down by OpenAI on 11 December 2026. Other servers may still offer them.
+RETIRED_MODELS = frozenset({"gpt-5", "gpt-5-2025-08-07", "gpt-5-mini", "gpt-5-mini-2025-08-07"})
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 USER_AGENT = "nepse-quant-terminal/agent"
 TIMEOUTS_S = {"chat": 60.0, "analysis": 300.0}
@@ -43,9 +57,32 @@ def base_url() -> str:
     return url
 
 
+# What may take the place of a retired model, in this order. The small ones ("mini",
+# "nano") are followed by the cheapest first, so nobody's bill grows unasked.
+NEXT_MODELS = ("gpt-6.1-terra", "gpt-6-luna")
+MOVE_DAYS = 7
+CHECK_EVERY_S = 86400.0
+CHECK_TIMEOUT_S = 5.0
+_CHECKED: dict[str, float] = {}  # model -> when its shutdown day was last looked up
+
+
+def served_model(model: Optional[str]) -> str:
+    """The model to ask: the default one when none is set or OpenAI has shut it down."""
+    name = str(model or "").strip()
+    if name.lower() not in RETIRED_MODELS:
+        return name or DEFAULT_OPENAI_MODEL
+    return DEFAULT_OPENAI_MODEL if _at_openai() else name
+
+
+def _gpt_generation(model: str) -> int:
+    """5 for "gpt-5-mini", 6 for "gpt-6.1-terra", 0 for anything else."""
+    found = re.match(r"gpt-(\d+)(?![\da-z])", str(model or "").strip().lower().rsplit("/", 1)[-1])
+    return int(found.group(1)) if found else 0
+
+
 def is_reasoning_model(model: str) -> bool:
     name = str(model or "").strip().lower().rsplit("/", 1)[-1]
-    return name.startswith(("gpt-5", "o1", "o3", "o4"))
+    return _gpt_generation(name) >= 5 or name.startswith(("o1", "o3", "o4"))
 
 
 def build_request(
@@ -87,13 +124,16 @@ def _error_detail(exc: urllib.error.HTTPError) -> tuple[str, str]:
     return code, message
 
 
+_NO_MODEL = "has no model"
+
+
 def http_error_message(exc: urllib.error.HTTPError, *, model: str, who: str = "OpenAI") -> str:
     code, message = _error_detail(exc)
     status = int(getattr(exc, "code", 0) or 0)
     if status == 401:
         return f"ERROR: {who} did not accept the API key (401). Save a new one with ./nqt-connect ai setup."
-    if status == 404 or code == "model_not_found":
-        return f"ERROR: {who} has no model \"{model}\" for this key. Choose another with /model <name>, e.g. /model {DEFAULT_OPENAI_MODEL}."
+    if status in (404, 410) or code == "model_not_found":
+        return f"ERROR: {who} {_NO_MODEL} \"{model}\" for this key. Choose another with /model <name>, e.g. /model {DEFAULT_OPENAI_MODEL}."
     if status == 429 and code == "insufficient_quota":
         return f"ERROR: {who} says this key has no credit left. Add billing on platform.openai.com, or switch with /agent ollama."
     if status == 429:
@@ -103,6 +143,88 @@ def http_error_message(exc: urllib.error.HTTPError, *, model: str, who: str = "O
     if status >= 500:
         return f"ERROR: {who} is having problems ({status}). Try again shortly."
     return f"ERROR: {who} refused the request ({status}){': ' + message if message else ''}."
+
+
+def _at_openai() -> bool:
+    try:
+        return urllib.parse.urlparse(base_url()).hostname == "api.openai.com"
+    except ValueError:  # a server address that will be refused anyway
+        return False
+
+
+def _look_up(model: str, urlopen: Optional[Callable[..., Any]]) -> tuple[bool, Optional[dt.date]]:
+    """(does OpenAI offer it, the day it is shut down if one is announced). Raises when that cannot be learned."""
+    key, _source = get_api_key("openai")
+    if urlopen is None:
+        from apps.cli.connect import open_keyed as urlopen  # never follows a redirect with the key
+    request = urllib.request.Request(
+        f"{base_url()}/models/{urllib.parse.quote(model, safe='')}",
+        headers={"Authorization": f"Bearer {key}", "Accept": "application/json", "User-Agent": USER_AGENT},
+    )
+    try:
+        with urlopen(request, timeout=CHECK_TIMEOUT_S) as response:  # noqa: S310 - scheme checked in base_url
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (404, 410):
+            return False, None
+        raise
+    day = data.get("shutdown_date") if isinstance(data, dict) else None
+    return True, dt.date.fromisoformat(str(day)[:10]) if day else None
+
+
+def _next_model(model: str, today: dt.date, urlopen: Optional[Callable[..., Any]]) -> str:
+    """The first of ``NEXT_MODELS`` that OpenAI offers and will go on offering, or ""."""
+    small = any(word in model.lower() for word in ("mini", "nano"))
+    for name in reversed(NEXT_MODELS) if small else NEXT_MODELS:
+        if name == model:
+            continue
+        offered, day = _look_up(name, urlopen)
+        if offered and (day is None or (day - today).days > MOVE_DAYS):
+            return name
+    return ""
+
+
+def _remember(model: str) -> None:
+    """The new model is the saved one from now on, and the one in the header."""
+    from backend.agents.runtime_config import load_active_agent_config, set_active_agent
+
+    try:
+        update_ai_settings(model=model, model_provider="openai")
+        if load_active_agent_config().get("backend") == "openai":
+            set_active_agent("openai", model=model)
+    except OSError:  # nothing can be saved here: it is found again next time
+        pass
+
+
+def _moved(model: str, *, gone: bool, urlopen: Optional[Callable[..., Any]], today: Optional[dt.date] = None) -> tuple[str, str]:
+    """(the model to ask, a line for the person when it is another one). ``gone``: OpenAI just refused it as unknown."""
+    if os.environ.get("NQT_OPENAI_KEEP_MODEL", "").strip() == "1" or not get_api_key("openai")[0] or not _at_openai():
+        return model, ""
+    now = time.monotonic()
+    if not gone and now - _CHECKED.get(model, float("-inf")) < CHECK_EVERY_S:
+        return model, ""
+    _CHECKED[model] = now
+    today = today or dt.date.today()
+    try:
+        offered, day = _look_up(model, urlopen)
+        if gone and offered and (day is None or day > today):
+            return model, ""  # it is still there: the refusal was about something else
+        if not gone and (not offered or day is None or (day - today).days > MOVE_DAYS):
+            return model, ""
+        new = _next_model(model, today, urlopen)
+    except Exception:  # the look-up is a courtesy: the question is asked all the same
+        return model, ""
+    if not new:
+        return model, ""
+    _remember(new)
+    _CHECKED[new] = now
+    when = f"OpenAI shuts {model} down on {day.isoformat()}" if day and day > today else f"OpenAI no longer offers {model}"
+    return new, f"{when}, so the terminal now uses {new}. Choose another with /model <name>."
+
+
+def _noted(answer: str, note: str, purpose: str) -> str:
+    """The note under a chat answer; an analysis is read by the terminal and is left as it is."""
+    return f"{answer}\n\n{note}" if note and purpose == "chat" and not answer.startswith("ERROR:") else answer
 
 
 def last_usage() -> dict[str, Any]:
@@ -201,19 +323,26 @@ def call_openai(
     urlopen: Optional[Callable[..., Any]] = None,
 ) -> str:
     """One answer from the model, or a one-line ``ERROR: ...`` saying what to do."""
-    model = str(model or DEFAULT_OPENAI_MODEL).strip()
-    body = build_request(prompt, system=system, model=model, max_tokens=max_tokens, purpose=purpose, history=history)
+    model = served_model(model)
+    model, note = _moved(model, gone=False, urlopen=urlopen)
     started = time.monotonic()
-    data, error = _post(body, model=model, purpose=purpose, timeout=timeout, urlopen=urlopen)
-    if error:
-        return error
+    while True:
+        body = build_request(prompt, system=system, model=model, max_tokens=max_tokens, purpose=purpose, history=history)
+        data, error = _post(body, model=model, purpose=purpose, timeout=timeout, urlopen=urlopen)
+        if not error:
+            break
+        asked = model
+        if _NO_MODEL in error and not note:
+            model, note = _moved(model, gone=True, urlopen=urlopen)
+        if model == asked:
+            return error
     choices = data.get("choices")
     choice = dict((choices or [{}])[0] or {})
     message = dict(choice.get("message") or {})
     _LAST_USAGE.clear()
     _LAST_USAGE.update(_usage_from(data, model))
     _LAST_USAGE["seconds"] = round(time.monotonic() - started, 2)
-    return _final_text(data, choice, message)
+    return _noted(_final_text(data, choice, message), note, purpose)
 
 
 def call_openai_tools(
@@ -236,10 +365,18 @@ def call_openai_tools(
     enforces the per-answer cap. After ``max_rounds`` tool rounds, the cap, or
     ``deadline_s`` seconds, the model is asked to answer with tools switched off
     (``tool_choice: "none"``). Every requested call gets a reply, even refused ones."""
-    model = str(model or DEFAULT_OPENAI_MODEL).strip()
-    body = build_request(prompt, system=system, model=model, max_tokens=max_tokens, purpose=purpose, history=history)
-    body["tools"] = session.openai_tools()
-    body["tool_choice"] = "auto"
+    model = served_model(model)
+    model, note = _moved(model, gone=False, urlopen=urlopen)
+
+    def ask(model: str) -> dict[str, Any]:
+        body = build_request(prompt, system=system, model=model, max_tokens=max_tokens, purpose=purpose, history=history)
+        if _gpt_generation(model) >= 6:
+            body["reasoning_effort"] = "none"  # with any other value Chat Completions refuses tools
+        body["tools"] = session.openai_tools()
+        body["tool_choice"] = "auto"
+        return body
+
+    body = ask(model)
     started = time.monotonic()
     totals = {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0}
     rounds = 0
@@ -250,7 +387,13 @@ def call_openai_tools(
             body["tool_choice"] = "none"
         data, error = _post(body, model=model, purpose=purpose, timeout=timeout, urlopen=urlopen)
         if error:
-            return error
+            asked = model
+            if _NO_MODEL in error and not note and not rounds:
+                model, note = _moved(model, gone=True, urlopen=urlopen)
+            if model == asked:
+                return error
+            body = ask(model)
+            continue
         usage = _usage_from(data, model)
         for k in totals:
             totals[k] += int(usage.get(k) or 0)
@@ -277,4 +420,4 @@ def call_openai_tools(
             "seconds": round(time.monotonic() - started, 2),
         }
     )
-    return _final_text(data, choice, message)
+    return _noted(_final_text(data, choice, message), note, purpose)

@@ -166,7 +166,7 @@ The Agents tab works with a free local model (Ollama) or with your own OpenAI or
 | Provider | Default model | Cost | You need |
 |---|---|---|---|
 | `ollama` | `llama3` (or any model you have installed) | Free, runs on your computer | [Ollama](https://ollama.com), e.g. `ollama pull llama3.2` |
-| `openai` | `gpt-5-mini` | Billed to your OpenAI key | An OpenAI API key |
+| `openai` | `gpt-6.1-terra` (lower cost: `gpt-6-luna`) | Billed to your OpenAI key | An OpenAI API key |
 | `anthropic` | `claude-opus-5-5` (lower cost: `claude-haiku-5-5`) | Billed to your Anthropic key | An Anthropic API key |
 
 What the analyst does:
@@ -175,6 +175,8 @@ What the analyst does:
 - **Looks things up while it answers:** prices and key facts, price history, a company's news and filings, and the day's movers. Lookups are read-only (at most six per answer) and come from nepsequant.com when connected, otherwise from your local database. `NQT_AGENT_TOOLS=0` turns them off.
 - **Posts short briefs:** once a day and, on trading days, at 10:30, 13:00 and 15:15 Nepal time: what moved in your names and why, stocks that moved on news, and names worth researching. `/brief` runs one now; `/proactive off` stops them.
 - **Follows the same rules on every provider:** paper trading only, the same analysis format, and the trade-approval veto.
+
+OpenAI retires its models from time to time. Once a day the terminal asks OpenAI when your model will be shut down; in its last week, or once it is gone, it moves you to the next model on a short list that we have checked (`gpt-6.1-terra`, then `gpt-6-luna`) and tells you in the chat. `NQT_OPENAI_KEEP_MODEL=1` turns that off.
 
 Switch provider or model at any time in the Agents tab: `/agent openai`, `/agent anthropic claude-haiku-5-5`, `/agent ollama llama3.2`, or `/model <name>`. The header shows what is answering.
 

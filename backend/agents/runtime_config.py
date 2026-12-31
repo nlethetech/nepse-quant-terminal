@@ -20,7 +20,7 @@ EXPERIMENTAL_GEMMA4_MODEL = "unsloth/gemma-4-E4B-it-UD-MLX-4bit"
 DEFAULT_AGENT_PRESET = "ollama"
 DEFAULT_OLLAMA_MODEL = "llama3"
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
-DEFAULT_OPENAI_MODEL = "gpt-5-mini"
+DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
 # Presets whose model choice is remembered per provider in ai.json.
 REMEMBERED_MODEL_PRESETS = {"ollama", "openai", "anthropic"}
@@ -121,6 +121,15 @@ def _write_active_agent_config(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def _served_model(backend: str, model: str) -> str:
+    """A saved OpenAI model that OpenAI has shut down becomes the default one."""
+    if backend != "openai":
+        return model
+    from backend.agents.llm_openai import served_model
+
+    return served_model(model)
+
+
 def _normalize_active_agent_config(raw: dict[str, Any] | None) -> dict[str, Any]:
     payload = dict(raw or {})
     selected_preset = str(payload.get("selected_preset") or payload.get("backend") or DEFAULT_AGENT_PRESET).strip().lower()
@@ -133,7 +142,7 @@ def _normalize_active_agent_config(raw: dict[str, Any] | None) -> dict[str, Any]
         "label": str(payload.get("label") or base.get("label") or backend),
         "provider_label": str(payload.get("provider_label") or base.get("provider_label") or backend),
         "source_label": str(payload.get("source_label") or base.get("source_label") or backend),
-        "model": str(payload.get("model") or base.get("model") or "").strip(),
+        "model": _served_model(backend, str(payload.get("model") or base.get("model") or "").strip()),
         "fallback_backend": str(payload.get("fallback_backend") or base.get("fallback_backend") or "").strip().lower(),
         "trust_remote_code": bool(payload.get("trust_remote_code") if payload.get("trust_remote_code") is not None else base.get("trust_remote_code")),
         "description": str(payload.get("description") or base.get("description") or ""),

@@ -308,7 +308,7 @@ class AgentChatMixin:
         return str(meta.get("provider") or "gemma4_mlx")
 
     def _agent_header_label(self) -> str:
-        """e.g. "CLAUDE · claude-opus-5-5", "OPENAI · gpt-5-mini", "OLLAMA · llama3.2"."""
+        """e.g. "CLAUDE · claude-opus-5-5", "OPENAI · gpt-6.1-terra", "OLLAMA · llama3.2"."""
         try:
             return agent_display_label()
         except Exception:

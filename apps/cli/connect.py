@@ -283,7 +283,7 @@ def ai_setup(
     if provider is None:
         print("Which AI should the terminal's analyst use?")
         print("  1) ollama     free, runs on this computer (install from ollama.com)")
-        print("  2) openai     your own OpenAI API key (default model gpt-5-mini)")
+        print("  2) openai     your own OpenAI API key (default model gpt-6.1-terra)")
         print("  3) anthropic  your own Anthropic API key for Claude (default claude-opus-5-5; low-cost claude-haiku-5-5)")
         answer = str(ask("Choose 1, 2 or 3 [1]: ")).strip().lower() or "1"
         provider = {"1": "ollama", "2": "openai", "3": "anthropic"}.get(answer, answer)

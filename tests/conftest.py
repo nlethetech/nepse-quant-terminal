@@ -115,6 +115,13 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
+class _Always(dict):
+    """Every model was looked up a moment ago."""
+
+    def get(self, *_args):
+        return float("inf")
+
+
 # ── per test: a fresh, empty config folder and clean caches ──────────────────
 @pytest.fixture(autouse=True)
 def _isolate_user_config(tmp_path_factory, monkeypatch):
@@ -131,4 +138,7 @@ def _isolate_user_config(tmp_path_factory, monkeypatch):
     if analyst is not None:
         analyst._BASE_CONTEXT_CACHE.clear()
         analyst._MACRO_CACHE.clear()
+    openai = sys.modules.get("backend.agents.llm_openai")
+    if openai is not None:  # the daily look at a model's shutdown day: only in its own tests
+        monkeypatch.setattr(openai, "_CHECKED", _Always())
     yield
