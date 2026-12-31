@@ -96,7 +96,11 @@ SUPER_SIGNAL_MIN_STRENGTH = 1.0
 SUPER_SIGNAL_MIN_CONFIDENCE = 0.75
 SUPER_SIGNAL_MIN_CONVICTION = 0.9
 ANALYSIS_CACHE_MAX_AGE_SECS = 900
-DEFAULT_AGENT_BACKEND = "ollama"
+DEFAULT_AGENT_BACKEND = "nepse_q"
+# What NEPSE-Q says where a language model is needed. As an "ERROR:" it leaves the picks to the same
+# rules, and the same trade veto, as an AI provider that cannot be reached.
+NEPSE_Q_NO_REVIEW = "ERROR: NEPSE-Q does not review picks. Add a model: ./nqt-connect ai setup"
+NEPSE_Q_TALK_SECS = 30 * 60  # a question goes on from the ones of the last half hour
 DEFAULT_GEMMA4_MLX_MODEL = RUNTIME_DEFAULT_GEMMA4_MODEL
 DEFAULT_GEMMA4_EXPERIMENTAL_MODEL = RUNTIME_EXPERIMENTAL_GEMMA4_MODEL
 DEFAULT_OLLAMA_MODEL = RUNTIME_DEFAULT_OLLAMA_MODEL
@@ -291,6 +295,7 @@ def _agent_model_id() -> str:
     cfg = load_active_agent_config()
     backend = str(os.environ.get("NEPSE_AGENT_BACKEND", "") or cfg.get("backend") or DEFAULT_AGENT_BACKEND).strip().lower()
     fallback = {
+        "nepse_q": "",
         "ollama": DEFAULT_OLLAMA_MODEL,
         "openai": RUNTIME_DEFAULT_OPENAI_MODEL,
         "anthropic": RUNTIME_DEFAULT_ANTHROPIC_MODEL,
@@ -588,6 +593,8 @@ def _call_primary_agent(
             tool_mode = "prefetched"
     if response is not None:
         pass  # answered above, with lookups
+    elif backend == "nepse_q":
+        response = NEPSE_Q_NO_REVIEW
     elif backend in MLX_BACKENDS:
         text_prompt = _history_as_text(history) + prompt
         response = _call_gemma4_mlx(text_prompt, system=system, max_tokens=tokens)
@@ -640,7 +647,7 @@ def agent_display_label(cfg: Optional[dict] = None) -> str:
         if last.get("configured_model") == model and last.get("model"):
             model = str(last["model"])  # what actually answered when the configured one is missing
         model = model[:-7] if model.endswith(":latest") else model
-    names = {"anthropic": "CLAUDE", "claude": "CLAUDE CLI", "openai": "OPENAI", "ollama": "OLLAMA"}
+    names = {"nepse_q": "NEPSE-Q", "anthropic": "CLAUDE", "claude": "CLAUDE CLI", "openai": "OPENAI", "ollama": "OLLAMA"}
     name = names.get(backend) or ("GEMMA MLX" if backend in MLX_BACKENDS else backend.upper())
     model = model.rsplit("/", 1)[-1]
     return f"{name} · {model}" if model else name
@@ -3451,6 +3458,54 @@ def _chat_history_messages(question: str, limit: int = MAX_CHAT_HISTORY_MESSAGES
     return messages
 
 
+def _ask_nepse_q(question: str) -> str:
+    """Answer from the records by fixed rules (backend/nepse_q): no model, and nothing is sent anywhere
+    but the read-only lookups of a linked terminal."""
+    from backend import nepse_q
+
+    started = time.monotonic()
+    since = time.time() - NEPSE_Q_TALK_SECS
+    items = [i for i in list(load_agent_history(limit=16, include_archive=False) or []) if float(i.get("ts") or 0) >= since]
+    before = [str(i.get("message") or "").strip() for i in items if str(i.get("role") or "").upper() == "YOU"]
+    if before and before[-1] == question.strip():
+        before.pop()  # the terminal saves the question before asking
+    try:
+        response = nepse_q.in_lines(nepse_q.answer(question, before[-8:]))
+    except Exception as exc:
+        response = f"ERROR: NEPSE-Q could not answer that ({type(exc).__name__}). Please report the question at github.com/nlethetech/nepse-quant-terminal/issues."
+    with _LAST_CALL_LOCK:
+        _LAST_CALL.clear()
+        _LAST_CALL.update(
+            {
+                "backend": "nepse_q",
+                "model": "",
+                "purpose": "chat",
+                "seconds": round(time.monotonic() - started, 2),
+                "ok": not response.startswith("ERROR:"),
+                "notice": "",
+                "usage": {},
+            }
+        )
+    return response
+
+
+def _save_exchange(question: str, response: str, persist_history: Optional[bool]) -> None:
+    if persist_history is None:
+        persist_history = str(os.environ.get("NEPSE_AGENT_DISABLE_HISTORY", "0") or "0").strip().lower() not in {"1", "true", "yes", "on"}
+    if persist_history:
+        history = _load_combined_chat_history()
+        ts = time.time()
+        source_label = _agent_source_label()
+        provider_label = _agent_provider_label()
+        history.extend(
+            [
+                {"role": "YOU", "message": question, "ts": ts, "source": source_label, "provider": provider_label},
+                {"role": "AGENT", "message": response, "ts": ts, "source": source_label, "provider": provider_label},
+            ]
+        )
+        _persist_chat_history(history)
+
+
 def ask(question: str, *, persist_history: Optional[bool] = None) -> str:
     """Ask the agent a follow-up question with full context injection.
 
@@ -3459,6 +3514,10 @@ def ask(question: str, *, persist_history: Optional[bool] = None) -> str:
     if looks_like_api_key(question):
         return KEY_IN_CHAT_MESSAGE  # never send or store a pasted key
     question = _clip_text(question, 900)
+    if _agent_backend() == "nepse_q":
+        response = _ask_nepse_q(question)
+        _save_exchange(question, response, persist_history)
+        return response
     directional_market_call = _question_is_directional_market_call(question)
     news_request = _question_is_news_request(question)
 
@@ -3562,21 +3621,7 @@ Answer following the CHAT RULES in your instructions."""
         if directional_market_call and _response_is_hedged_market_call(response):
             response = _build_directional_market_answer(question, analysis, nepal_clock, event_ctx)
 
-    if persist_history is None:
-        persist_history = str(os.environ.get("NEPSE_AGENT_DISABLE_HISTORY", "0") or "0").strip().lower() not in {"1", "true", "yes", "on"}
-    if persist_history:
-        history = _load_combined_chat_history()
-        ts = time.time()
-        source_label = _agent_source_label()
-        provider_label = _agent_provider_label()
-        history.extend(
-            [
-                {"role": "YOU", "message": question, "ts": ts, "source": source_label, "provider": provider_label},
-                {"role": "AGENT", "message": response, "ts": ts, "source": source_label, "provider": provider_label},
-            ]
-        )
-        _persist_chat_history(history)
-
+    _save_exchange(question, response, persist_history)
     return response
 
 

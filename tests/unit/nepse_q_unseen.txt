@@ -1,0 +1,43 @@
+# Questions that NEPSE-Q was NOT tuned on. Same form as backend/nepse_q/questions.txt.
+# When one of these is read wrong, do not fix the reader for it: add a question of your own like it
+# to the practice file, fix that, and see whether this score moves too.
+What's NMB trading at? | price companies=NMB
+sanima bank ko aaja ko bhau | price companies=SANIMA span=2026-04-15
+Closing price of Chilime on 25 February | price companies=CHCL span=2026-02-25
+HIDCL ko mulya kati thiyo asti | price companies=HIDCL span=2026-04-13
+Has NTC gone up in the last 3 months? | move companies=NTC span=since 2026-01-15
+Everest Bank performance this year | move companies=EBL span=2026-01-01..2026-04-15
+Falgun ma UPPER kati badhyo? | move companies=UPPER span=2026-02-13..2026-03-14
+Since Sunday how much did HRL drop? | move companies=HRL span=since 2026-04-12
+How have development banks performed over six months? | move sector=Development Banks span=since 2025-10-15
+non-life insurers yesterday | move sector=Non-Life Insurance span=2026-04-14
+लघुवित्त यो महिना कस्तो भयो? | move sector=Microfinance span=2026-04-01..2026-04-15
+What happened to NEPSE on Monday? | market span=2026-04-13
+Did the index fall yesterday? | market span=2026-04-14
+How far has NEPSE moved since 1 January 2026? | move companies=NEPSE span=since 2026-01-01
+What is the 52 week low of SHIVM? | high_low companies=SHIVM way=low
+Highest NEPSE ever reached | high_low companies=NEPSE figure=ever way=high
+Put GBIME and KBL side by side | compare companies=GBIME,KBL
+NTC or CIT, which gained more last month? | compare companies=NTC,CIT span=2026-03-01..2026-03-31
+Is HDL more expensive than UNL? | compare companies=HDL,UNL figure=pe
+Name the five hydropower stocks that gained most this week | rank sector=Hydropower figure=move way=high span=2026-04-12..2026-04-15 count=5
+aaja sabai bhanda dherai ghateko share | rank figure=move way=low span=2026-04-15
+Which microfinance has the best return on equity? | rank sector=Microfinance figure=roe way=high
+Commercial banks trading below 1.5 times book | unsure
+Show me banks with a dividend yield above 3% | rank sector=Commercial Banks figure=dividend_yield way=high limit=over 3
+Smallest company by market value | rank figure=market_cap way=low
+Which sector is the worst this week? | sectors way=low span=2026-04-12..2026-04-15
+CHCL price to book | figure companies=CHCL figure=pb
+How much money was traded in NABIL today? | figure companies=NABIL figure=turnover span=2026-04-15
+What did Nepal Telecom pay its shareholders? | dividend companies=NTC
+Has UPPER ever given bonus shares? | dividend companies=UPPER figure=bonus
+NLIC ko book close kahile ho? | dividend companies=NLIC figure=book_close
+How much did Himalayan Bank earn in the first quarter of 2082/83? | profit companies=HBL report=Q1 2082/83
+नेपाल टेलिकमको नाफा कति? | profit companies=NTC
+Is anything trading at strange volume today? | unusual span=2026-04-15
+Am I in profit or loss? | my_shares
+Which company will double this year? | forecast
+Is it the right time to invest in hydropower? | advice sector=Hydropower
+Who owns the most shares of NABIL? | no_record companies=NABIL
+Price of NABIL excluding bonus | unsure
+How is NICA doing? > and what does it pay in dividends? | dividend companies=NICA

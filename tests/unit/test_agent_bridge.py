@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from backend.agents.agent_analyst import (
     _analysis_cache_is_fresh,
     _build_analysis_source_packets,
@@ -18,6 +20,11 @@ from backend.agents.agent_analyst import (
     publish_external_agent_analysis,
 )
 from scripts.agents.run_codex_agent import extract_json_object
+
+
+@pytest.fixture(autouse=True)
+def _a_model_is_chosen(monkeypatch):
+    monkeypatch.setenv("NEPSE_AGENT_BACKEND", "ollama")  # NEPSE-Q, the default, asks no model
 
 
 def test_publish_external_agent_analysis_round_trip(tmp_path, monkeypatch):

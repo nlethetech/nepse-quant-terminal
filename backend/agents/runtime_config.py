@@ -17,7 +17,8 @@ ACTIVE_AGENT_FILE = migrate_legacy_path(
 
 DEFAULT_GEMMA4_MODEL = "mlx-community/gemma-4-e4b-it-4bit"
 EXPERIMENTAL_GEMMA4_MODEL = "unsloth/gemma-4-E4B-it-UD-MLX-4bit"
-DEFAULT_AGENT_PRESET = "ollama"
+# For people who have chosen nothing. A saved choice in active_agent.json always wins.
+DEFAULT_AGENT_PRESET = "nepse_q"
 DEFAULT_OLLAMA_MODEL = "llama3"
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
@@ -26,6 +27,16 @@ DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
 REMEMBERED_MODEL_PRESETS = {"ollama", "openai", "anthropic"}
 
 AGENT_BACKEND_PRESETS: dict[str, dict[str, Any]] = {
+    "nepse_q": {
+        "backend": "nepse_q",
+        "label": "NEPSE-Q",
+        "provider_label": "nepse_q",
+        "source_label": "local_nepse_q",
+        "model": "",
+        "fallback_backend": "",
+        "trust_remote_code": False,
+        "description": "Answers questions from the records by fixed rules. No AI model, no key, nothing to install.",
+    },
     "ollama": {
         "backend": "ollama",
         "label": "Ollama (local)",
@@ -35,7 +46,7 @@ AGENT_BACKEND_PRESETS: dict[str, dict[str, Any]] = {
         "ollama_host": DEFAULT_OLLAMA_HOST,
         "fallback_backend": "",
         "trust_remote_code": False,
-        "description": "Default local agent backend served by Ollama.",
+        "description": "Local agent backend served by Ollama.",
     },
     "gemma4_mlx": {
         "backend": "gemma4_mlx",
@@ -179,13 +190,15 @@ def set_active_agent(
     fallback_backend: str | None = None,
     trust_remote_code: bool | None = None,
 ) -> dict[str, Any]:
-    clean = str(backend or "").strip().lower()
+    clean = str(backend or "").strip().lower().replace("-", "_")
     if not clean:
         raise ValueError("backend is required")
 
     preset = dict(AGENT_BACKEND_PRESETS.get(clean) or {})
     if not preset and clean not in {preset["backend"] for preset in AGENT_BACKEND_PRESETS.values()}:
         raise ValueError(f"Unknown agent backend or preset: {backend}")
+    if clean == "nepse_q":
+        model = ""  # it has none
     if model is None and clean in REMEMBERED_MODEL_PRESETS:
         try:
             from backend.agents.ai_settings import remembered_model

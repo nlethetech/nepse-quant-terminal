@@ -155,21 +155,24 @@ Also included:
 
 ## AI analyst
 
-The Agents tab works with a free local model (Ollama) or with your own OpenAI or Anthropic (Claude) API key. Set it up once from the terminal's folder:
+The Agents tab works as soon as you open it: NEPSE-Q answers questions from the records, with no AI model and no key. For an AI analyst, use a free local model (Ollama) or your own OpenAI or Anthropic (Claude) API key. Choose from the terminal's folder:
 
 ```bash
-./nqt-connect ai setup     # choose ollama, openai or anthropic; paste the key (hidden)
+./nqt-connect ai setup     # choose nepse_q, ollama, openai or anthropic; paste the key (hidden)
 ./nqt-connect ai status    # provider, model and whether a key is saved (never the key itself)
-./nqt-connect ai off       # delete saved keys and go back to local Ollama
+./nqt-connect ai off       # delete saved keys and go back to NEPSE-Q
 ```
 
 | Provider | Default model | Cost | You need |
 |---|---|---|---|
+| `nepse_q` (default) | None: fixed rules, no AI | Free, runs on your computer | Nothing |
 | `ollama` | `llama3` (or any model you have installed) | Free, runs on your computer | [Ollama](https://ollama.com), e.g. `ollama pull llama3.2` |
 | `openai` | `gpt-6.1-terra` (lower cost: `gpt-6-luna`) | Billed to your OpenAI key | An OpenAI API key |
 | `anthropic` | `claude-opus-5-5` (lower cost: `claude-haiku-5-5`) | Billed to your Anthropic key | An Anthropic API key |
 
-What the analyst does:
+**NEPSE-Q** is our own question answerer. Ask it "How is NABIL doing?", "Which banks have the lowest P/E?" or "NTC ko labhansh kati?" and it reads the question by fixed rules and takes the figures from your records. It gives no advice, and when it does not understand a word it says so. If you used the terminal before NEPSE-Q was added, switch to it with `/agent nepse_q`. The [NEPSE-Q guide](docs/NEPSE_Q.md) has more questions to try and shows how to teach it new words, figures and answers. Improvements are welcome.
+
+What an AI analyst (every provider but `nepse_q`) does:
 
 - **Knows your context:** your watchlist, your paper book's holdings and recent trades, and your assigned strategy with today's picks.
 - **Looks things up while it answers:** prices and key facts, price history, a company's news and filings, and the day's movers. Lookups are read-only (at most six per answer) and come from nepsequant.com when connected, otherwise from your local database. `NQT_AGENT_TOOLS=0` turns them off.
@@ -178,7 +181,7 @@ What the analyst does:
 
 OpenAI retires its models from time to time. Once a day the terminal asks OpenAI when your model will be shut down; in its last week, or once it is gone, it moves you to the next model on a short list that we have checked (`gpt-6.1-terra`, then `gpt-6-luna`) and tells you in the chat. `NQT_OPENAI_KEEP_MODEL=1` turns that off.
 
-Switch provider or model at any time in the Agents tab: `/agent openai`, `/agent anthropic claude-haiku-5-5`, `/agent ollama llama3.2`, or `/model <name>`. The header shows what is answering.
+Switch provider or model at any time in the Agents tab: `/agent nepse_q`, `/agent openai`, `/agent anthropic claude-haiku-5-5`, `/agent ollama llama3.2`, or `/model <name>`. The header shows what is answering.
 
 Costs are billed to your own key; the terminal keeps requests small (recent chat turns only, trimmed context, capped answer length, cached system prompt).
 
@@ -289,6 +292,7 @@ NEPSE trades **Monday to Friday** by default (it moved from a Sunday–Thursday 
 | Signal engine and backtests | `backend/backtesting/simple_backtest.py` | Signal generation and the backtest runner |
 | Strategy registry | `backend/trading/strategy_registry.py` | Load, save and assign strategies |
 | AI analyst | `backend/agents/` | Providers (Ollama, OpenAI, Anthropic), lookups, briefs |
+| NEPSE-Q | `backend/nepse_q/` | Answers questions by fixed rules, without an AI model ([guide](docs/NEPSE_Q.md)) |
 | Paper agent graph | `backend/nepse_agents/` | Evidence-gated research, debate, risk and portfolio workflow (paper only) |
 | Read-only helper | `helper/`, `apps/cli/helper_app.py` | A program of its own that reads MeroShare and TMS; the terminal only starts it and takes one file |
 | Validation | `validation/` | Walk-forward, Monte Carlo, CSCV/PBO, deflated Sharpe, random baseline |

@@ -173,6 +173,8 @@ def provider_ready() -> tuple[bool, str]:
         except llm_ollama.OllamaUnavailable:
             return False, f"Ollama is not running at {host}"
         return (True, "") if models else (False, "Ollama has no models installed")
+    if backend == "nepse_q":
+        return False, "NEPSE-Q answers questions and writes no briefs. To add an AI model, run ./nqt-connect ai setup"
     return False, f"automatic briefs need Ollama, OpenAI or Claude (the analyst is on {backend})"
 
 

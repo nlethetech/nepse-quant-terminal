@@ -14,13 +14,13 @@ def test_active_agent_config_defaults_when_missing(tmp_path, monkeypatch):
 
     cfg = load_active_agent_config()
 
-    assert cfg["selected_preset"] == "ollama"
-    assert cfg["backend"] == "ollama"
-    assert cfg["provider_label"] == "ollama"
-    assert cfg["model"] == "llama3"
+    assert cfg["selected_preset"] == "nepse_q"
+    assert cfg["backend"] == "nepse_q"
+    assert cfg["provider_label"] == "nepse_q"
+    assert cfg["model"] == ""
     assert (tmp_path / "active_agent.json").exists()
     saved = json.loads((tmp_path / "active_agent.json").read_text())
-    assert saved["backend"] == "ollama"
+    assert saved["backend"] == "nepse_q"
 
 
 def test_set_active_agent_persists_selected_backend(tmp_path, monkeypatch):
@@ -69,5 +69,5 @@ def test_active_agent_config_repairs_invalid_json(tmp_path, monkeypatch):
 
     cfg = load_active_agent_config()
 
-    assert cfg["backend"] == "ollama"
-    assert json.loads(target.read_text())["backend"] == "ollama"
+    assert cfg["backend"] == "nepse_q"
+    assert json.loads(target.read_text())["backend"] == "nepse_q"
